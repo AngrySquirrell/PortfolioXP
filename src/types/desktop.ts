@@ -3,6 +3,8 @@ export type AppId =
   | 'cv'
   | 'ie'
   | 'keep-pushing'
+  | 'projets'
+  | 'doc'
   | 'credits';
 
 export type ShortcutId = AppId | 'github' | 'linkedin';

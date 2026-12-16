@@ -37,5 +37,4 @@
 
 3. AUTEUR
 ------------------------------------------------------------
-Portfolio réalisé dans le cadre d'une candidature Développeur
-pour la chaîne YouTube de Sylvain.
+Portfolio interactif inspiré de Windows XP (Luna Bleu).

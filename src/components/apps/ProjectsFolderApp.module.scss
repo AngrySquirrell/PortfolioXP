@@ -1,0 +1,335 @@
+@use '../../styles/xp-tokens.scss' as xp;
+
+.explorerRoot {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background-color: xp.$xp-window-bg;
+}
+
+.menuBar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border-bottom: 1px solid #d4d0c8;
+  font-size: 11px;
+}
+
+.menuLabel {
+  padding: 2px 7px;
+  color: #222222;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px 8px;
+  border-bottom: 1px solid #d4d0c8;
+  background: linear-gradient(180deg, #f8f7f2 0%, #e5e2d3 100%);
+}
+
+.viewSwitch {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.activeTool {
+  box-shadow: inset 1px 1px 2px rgba(0, 0, 0, 0.25);
+  background: linear-gradient(180deg, #dcd9cc 0%, #efede4 100%);
+}
+
+.addressBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid #aca899;
+  background-color: xp.$xp-window-bg;
+}
+
+.addressLabel {
+  font-size: 11px;
+  color: #444444;
+}
+
+.addressField {
+  flex: 1;
+  min-width: 0;
+  height: 24px;
+  padding: 0 7px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #ffffff;
+  border: 1px solid #7f9db9;
+  font-size: 12px;
+  color: #111111;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.taskPane {
+  width: 195px;
+  min-width: 165px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  background: linear-gradient(180deg, #7ba2e7 0%, #6375d6 100%);
+  border-right: 1px solid #5972c4;
+
+  @include mantine.smaller-than(mantine.$mantine-breakpoint-sm) {
+    display: none;
+  }
+}
+
+.taskCard {
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+
+.taskCardHeader {
+  padding: 5px 9px;
+  background: linear-gradient(90deg, #ffffff 0%, #c6d7fb 100%);
+  color: #215dc6;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.taskCardBody {
+  padding: 8px 9px;
+  background-color: #d6dff7;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  color: #1c2c4c;
+}
+
+.taskLink {
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  font-family: xp.$xp-font-ui;
+  font-size: 11px;
+  color: #15429d;
+  text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+    color: #0b2c6b;
+  }
+}
+
+.taskMuted {
+  color: #3d4f73;
+  line-height: 1.35;
+}
+
+.contentPane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background-color: #ffffff;
+  padding: 14px;
+}
+
+.iconGrid {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 12px;
+}
+
+.folderItem {
+  width: 112px;
+  padding: 8px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #111111;
+  font-family: xp.$xp-font-ui;
+  cursor: pointer;
+
+  &:hover {
+    background-color: #eef4ff;
+    border-color: #b7d0f7;
+  }
+
+  &.selected {
+    background-color: #d5e4ff;
+    border-color: #316ac5;
+
+    .itemLabel {
+      background-color: #316ac5;
+      color: #ffffff;
+    }
+  }
+}
+
+.itemLabel {
+  max-width: 100%;
+  padding: 1px 4px;
+  border-radius: 2px;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+
+.itemSub {
+  font-size: 10px;
+  color: #666666;
+}
+
+.detailsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+
+  th {
+    padding: 5px 8px;
+    text-align: left;
+    font-weight: 600;
+    color: #222222;
+    background: linear-gradient(180deg, #ffffff 0%, #ebe8d8 100%);
+    border-bottom: 1px solid #aca899;
+    border-right: 1px solid #dcd8c8;
+  }
+
+  td {
+    padding: 6px 8px;
+    border-bottom: 1px solid #f0efe8;
+    color: #222222;
+  }
+
+  tbody tr {
+    cursor: pointer;
+
+    &:hover {
+      background-color: #eef4ff;
+    }
+
+    &.rowSelected {
+      background-color: #316ac5;
+
+      td {
+        color: #ffffff;
+      }
+    }
+  }
+}
+
+.nameCell {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+
+.projectDetail {
+  max-width: 680px;
+  user-select: text;
+}
+
+.detailHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #d4d0c8;
+  margin-bottom: 14px;
+}
+
+.detailTitleWrap {
+  min-width: 0;
+}
+
+.detailTitle {
+  margin: 0;
+  font-size: 17px;
+  color: #0b2c6b;
+}
+
+.detailDescription {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #1f2937;
+}
+
+.detailSection {
+  margin-bottom: 14px;
+
+  h3 {
+    margin: 0 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #0b3c91;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+}
+
+.highlightsList {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #222222;
+}
+
+.detailActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #e5e2d3;
+
+  a {
+    text-decoration: none;
+  }
+}
+
+.emptyState {
+  padding: 16px;
+  font-size: 12px;
+  color: #444444;
+}
+
+.statusBar {
+  height: 22px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #aca899;
+  background-color: xp.$xp-window-bg;
+  font-size: 11px;
+  color: #444444;
+}

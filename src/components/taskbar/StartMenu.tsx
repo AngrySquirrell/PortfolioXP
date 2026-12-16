@@ -86,6 +86,20 @@ export function StartMenu({ onClose, onLogout, onShutdown }: StartMenuProps) {
           <button
             type="button"
             className={styles.placeRow}
+            onClick={() => handleLaunch('projets')}
+          >
+            Mes Projets
+          </button>
+          <button
+            type="button"
+            className={styles.placeRow}
+            onClick={() => handleLaunch('doc')}
+          >
+            Mes Documents (.doc)
+          </button>
+          <button
+            type="button"
+            className={styles.placeRow}
             onClick={() => handleLaunch('ie')}
           >
             Internet Explorer

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from './App';
+import { APP_CONFIG } from './config/appConfig';
 
 describe('Développeur WinXP Portfolio SPA', () => {
   beforeEach(() => {
@@ -8,43 +9,31 @@ describe('Développeur WinXP Portfolio SPA', () => {
     localStorage.clear();
     vi.stubGlobal(
       'fetch',
-      vi.fn(() =>
-        Promise.resolve({
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input);
+        const markdownSample =
+          '# Document de test\n\nContenu **Markdown** en *lecture seule*.\n\n- Élément A\n';
+        return Promise.resolve({
           ok: true,
-          text: () => Promise.resolve('Contenu de test'),
+          text: () =>
+            Promise.resolve(
+              url.includes('/doc/') ? markdownSample : 'Contenu de test',
+            ),
           arrayBuffer: () => Promise.resolve(new ArrayBuffer(0)),
-        } as Response),
-      ),
+        } as Response);
+      }),
     );
   });
 
-  it('protects desktop behind login screen, unlocks via secret question, and supports taskbar close + IE Google fallback', async () => {
+  it('opens session without password, renders projets & read-only markdown doc folders, and supports taskbar close + IE Google fallback', async () => {
     render(<App />);
 
-    // Compte invité : aucun mot de passe ne fonctionne
-    fireEvent.click(screen.getByText('Invité'));
-    fireEvent.change(screen.getByPlaceholderText('Mot de passe...'), {
-      target: { value: '1000tiplat' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Valider le mot de passe' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/Mot de passe incorrect/i);
-    expect(screen.queryByRole('button', { name: /Mot de passe oublié/i })).not.toBeInTheDocument();
-
-    // Bouton d'arrêt présent à la place du badge
+    // Écran de connexion sans mot de passe ni champ password
+    expect(screen.queryByPlaceholderText('Mot de passe...')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: "Arrêter l'ordinateur" })).toBeInTheDocument();
 
-    // Retour au compte principal
-    fireEvent.click(screen.getByText('Sylvain Lyve'));
-    const forgotBtn = screen.getByRole('button', { name: /Mot de passe oublié/i });
-    fireEvent.click(forgotBtn);
-
-    expect(
-      await screen.findByText('Quel moteur équipe la Gumpert Apollo ?'),
-    ).toBeInTheDocument();
-
-    const answerInput = screen.getByPlaceholderText('Saisissez votre réponse...');
-    fireEvent.change(answerInput, { target: { value: 'v8 biturbo a 90 audi' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Déverrouiller' }));
+    // Un clic sur l'utilisateur ouvre la session directement
+    fireEvent.click(screen.getByRole('button', { name: `Ouvrir la session ${APP_CONFIG.userName}` }));
 
     // Animation « bienvenue » puis bureau
     expect(await screen.findByText('bienvenue')).toBeInTheDocument();
@@ -61,18 +50,34 @@ describe('Développeur WinXP Portfolio SPA', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Volume' }));
     const slider = screen.getByRole('slider', { name: 'Volume principal' });
     fireEvent.change(slider, { target: { value: '30' } });
-    expect(JSON.parse(localStorage.getItem('sylvain_winxp_sound_settings')!).volume).toBeCloseTo(0.3);
+    expect(JSON.parse(localStorage.getItem('portfolio_winxp_sound_settings')!).volume).toBeCloseTo(0.3);
 
+    // Icônes du bureau dont projets et doc
     expect(screen.getByText('motivation.txt')).toBeInTheDocument();
     expect(screen.getByText('curriculum_vitae.pdf')).toBeInTheDocument();
+    expect(screen.getByText('projets')).toBeInTheDocument();
+    expect(screen.getByText('doc')).toBeInTheDocument();
     expect(screen.getByText('Internet Explorer')).toBeInTheDocument();
     expect(screen.getByText('keep-pushing.exe')).toBeInTheDocument();
     expect(screen.getByText('Credits.txt')).toBeInTheDocument();
     expect(screen.getByText('GitHub')).toBeInTheDocument();
     expect(screen.getByText('LinkedIn')).toBeInTheDocument();
 
-    // Vérifie les icônes du system tray (Wi-Fi, Volume, etc.)
-    expect(screen.getByRole('button', { name: 'Réseau sans fil' })).toBeInTheDocument();
+    // Ouvre le dossier `projets` et inspecte un projet
+    fireEvent.doubleClick(screen.getByText('projets'));
+    expect(screen.getByText('PortfolioXP')).toBeInTheDocument();
+    fireEvent.doubleClick(screen.getByText('PortfolioXP'));
+    expect(screen.getByRole('heading', { name: 'Portfolio Windows XP' })).toBeInTheDocument();
+
+    // Ouvre le dossier `doc`, ouvre un .doc et vérifie le rendu Markdown en lecture seule
+    fireEvent.doubleClick(screen.getByText('doc'));
+    const docEntries = await screen.findAllByText('bienvenue.doc');
+    const docButton = docEntries.find((el) => el.closest('button'))!.closest('button')!;
+    fireEvent.doubleClick(docButton);
+    expect(await screen.findByRole('heading', { name: 'Document de test' })).toBeInTheDocument();
+    expect(screen.getByText('Markdown').tagName).toBe('STRONG');
+    expect(screen.getByText('Lecture seule')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 
     // Ouvre keep-pushing.exe via double-clic puis ferme depuis la barre des tâches
     fireEvent.doubleClick(screen.getByText('keep-pushing.exe'));
@@ -87,13 +92,10 @@ describe('Développeur WinXP Portfolio SPA', () => {
       screen.queryByText(/impossible d'afficher la 1000tipla/i),
     ).not.toBeInTheDocument();
 
-    // Ouvre Internet Explorer et vérifie le favori YouTube + navigation Google
+    // Ouvre Internet Explorer et vérifie la navigation Google
     fireEvent.doubleClick(screen.getByText('Internet Explorer'));
     expect(
       screen.getByText(/Microsoft Internet Explorer — Accueil/i),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('https://www.youtube.com/channel/UCB9gfNOymNLIm5J8lf4MhtA'),
     ).toBeInTheDocument();
 
     const addressInput = screen.getByLabelText("Barre d'adresse Internet Explorer");

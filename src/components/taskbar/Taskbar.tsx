@@ -82,7 +82,7 @@ export function Taskbar({ onLogout, onShutdown }: TaskbarProps) {
       iconSrc: '/icons/tray-security.png',
       label: 'Centre de sécurité',
       title: 'Centre de sécurité Windows',
-      lines: ['Pare-feu Windows : Activé', 'Protection session : Active'],
+      lines: ['Pare-feu Windows : Activé', 'Session : Ouverte (sans mot de passe)'],
     },
     {
       id: 'usb',

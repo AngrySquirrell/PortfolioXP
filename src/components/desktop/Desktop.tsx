@@ -10,6 +10,8 @@ import { NotepadApp } from '../apps/NotepadApp';
 import { PdfViewerApp } from '../apps/PdfViewerApp';
 import { InternetExplorerApp } from '../apps/InternetExplorerApp';
 import { KeepPushingApp } from '../apps/KeepPushingApp';
+import { ProjectsFolderApp } from '../apps/ProjectsFolderApp';
+import { DocFolderApp } from '../apps/DocFolderApp';
 import { XpWindow } from '../window/XpWindow';
 import { Taskbar } from '../taskbar/Taskbar';
 import styles from './Desktop.module.scss';
@@ -193,6 +195,14 @@ export function Desktop({ onLogout, onShutdown }: DesktopProps) {
         <XpWindow win={windows['keep-pushing']}>
           <KeepPushingApp />
         </XpWindow>
+
+        <XpWindow win={windows.projets}>
+          <ProjectsFolderApp />
+        </XpWindow>
+
+        <XpWindow win={windows.doc}>
+          <DocFolderApp />
+        </XpWindow>
       </div>
 
       {/* Menu contextuel du bureau */}
@@ -245,7 +255,7 @@ export function Desktop({ onLogout, onShutdown }: DesktopProps) {
               onLogout();
             }}
           >
-            Verrouiller la session
+            Fermer la session
           </button>
         </div>
       )}

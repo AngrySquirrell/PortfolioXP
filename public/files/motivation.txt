@@ -1,17 +1,17 @@
 ============================================================
-  LETTRE DE MOTIVATION — CANDIDATURE DÉVELOPPEUR
+  PRÉSENTATION — PORTFOLIO DÉVELOPPEUR
   (Fichier placeholder — contenu à personnaliser ultérieurement)
 ============================================================
 
-Bonjour Sylvain,
+Bonjour et bienvenue sur mon portfolio !
 
 Ce fichier `motivation.txt` est un emplacement réservé destiné à
-accueillir ma lettre de motivation complète pour rejoindre et
-accompagner les projets autour de ta chaîne YouTube.
+présenter mon parcours, mes compétences et les projets techniques
+qui me passionnent.
 
-Tu pourras bientôt y retrouver mon parcours, ma motivation
-et les projets techniques qui me passionnent.
+N'hésitez pas à explorer les dossiers `projets` et `doc` sur le
+bureau pour découvrir mes réalisations et mes notes techniques.
 
-Merci pour ta visite sur ce portfolio Windows XP !
+Merci pour votre visite sur ce portfolio Windows XP !
 
 — Développeur

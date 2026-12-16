@@ -30,7 +30,7 @@ export interface SoundSettings {
   muted: boolean;
 }
 
-const STORAGE_KEY = 'sylvain_winxp_sound_settings';
+const STORAGE_KEY = 'portfolio_winxp_sound_settings';
 const DEFAULT_SETTINGS: SoundSettings = { volume: 0.6, muted: false };
 
 function clampVolume(value: number): number {

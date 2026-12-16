@@ -1,28 +1,12 @@
 /**
  * Configuration centrale du portfolio Windows XP.
- * Modifie `password` (ou `passwordSha256`), `userAvatarUrl` et `links` ici.
+ * Modifie `userName`, `userSubtitle`, `userAvatarUrl`, `links` et les favoris IE ici.
  */
 export interface AppConfig {
   userName: string;
   userSubtitle: string;
   userAvatarUrl: string;
   siteTitle: string;
-  /** Compte invité affiché sur l'écran de connexion : aucun mot de passe ne fonctionne. */
-  guest: {
-    userName: string;
-    userSubtitle: string;
-    avatarUrl: string;
-  };
-  auth: {
-    /** Mot de passe en clair (pratique en dev/config locale, prioritaire si non vide). */
-    password: string;
-    /** Hash SHA-256 hexadécimal optionnel (utilisé si `password` est vide). */
-    passwordSha256?: string;
-    /** Question secrète affichée dans "Mot de passe oublié ?". */
-    securityQuestion: string;
-    /** Réponse attendue (la validation est tolérante : casse, accents et ° ignorés). */
-    securityAnswer: string;
-  };
   links: {
     githubUrl: string;
     linkedinUrl: string;
@@ -39,38 +23,30 @@ export interface AppConfig {
   };
 }
 
+const githubUrl =
+  import.meta.env.VITE_GITHUB_URL ?? "https://github.com/AngrySquirrell";
+const linkedinUrl =
+  import.meta.env.VITE_LINKEDIN_URL ??
+  "https://www.linkedin.com/in/guillaume-maugin/";
+
 export const APP_CONFIG: AppConfig = {
-  userName: "Sylvain Lyve",
+  userName: "Guillaume Maugin",
   userSubtitle: "",
   userAvatarUrl: "/images/avatar.jpg",
-  siteTitle: "Portfolio XP — Développeur",
-  guest: {
-    userName: "Invité",
-    userSubtitle: "Compte invité",
-    avatarUrl: "/icons/user-avatar.png",
-  },
-  auth: {
-    password: import.meta.env.VITE_APP_PASSWORD ?? "1000tiplat",
-    passwordSha256: import.meta.env.VITE_APP_PASSWORD_SHA256,
-    securityQuestion: "Quel moteur équipe la Gumpert Apollo ?",
-    securityAnswer: "V8 biturbo à 90° Audi",
-  },
+  siteTitle: "Portfolio XP — Guillaume Maugin",
   links: {
-    githubUrl:
-      import.meta.env.VITE_GITHUB_URL ?? "https://github.com/AngrySquirrell",
-    linkedinUrl:
-      import.meta.env.VITE_LINKEDIN_URL ??
-      "https://www.linkedin.com/in/guillaume-maugin/",
+    githubUrl,
+    linkedinUrl,
   },
   internetExplorer: {
     homeUrl: "xp://accueil",
     favorites: [
       {
-        id: "youtube-sylvain",
-        label: "YouTube — Chaîne de Sylvain",
-        url: "https://www.youtube.com/channel/UCB9gfNOymNLIm5J8lf4MhtA",
+        id: "github-profile",
+        label: "GitHub",
+        url: githubUrl,
         description:
-          "Chaîne YouTube de Sylvain (ouverture externe requise par YouTube)",
+          "Profil GitHub et dépôts publics (ouverture dans un nouvel onglet)",
         externalOnly: true,
       },
       {
@@ -82,10 +58,11 @@ export const APP_CONFIG: AppConfig = {
         externalOnly: true,
       },
       {
-        id: "wikipedia-gumpert",
-        label: "Gumpert Apollo (Wikipédia)",
-        url: "https://fr.wikipedia.org/wiki/Gumpert_Apollo",
-        description: "Fiche technique de la Gumpert Apollo",
+        id: "mdn-docs",
+        label: "MDN Web Docs",
+        url: "https://developer.mozilla.org/fr/",
+        description: "Documentation web de référence (HTML, CSS, JavaScript)",
+        externalOnly: true,
       },
     ],
   },

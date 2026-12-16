@@ -217,7 +217,7 @@ export function InternetExplorerApp() {
               <div>
                 <h2 className={styles.homeTitle}>Microsoft Internet Explorer — Accueil</h2>
                 <p className={styles.homeSubtitle}>
-                  Portail de navigation — Candidature {APP_CONFIG.userName}
+                  Portail de navigation — {APP_CONFIG.siteTitle}
                 </p>
               </div>
             </header>
@@ -242,7 +242,7 @@ export function InternetExplorerApp() {
               <section className={styles.homeCard}>
                 <h3>Favoris enregistrés</h3>
                 <p className={styles.cardIntro}>
-                  Accédez rapidement à la chaîne YouTube de Sylvain ou explorez les liens ci-dessous :
+                  Accédez rapidement aux favoris enregistrés ou explorez le web ci-dessous :
                 </p>
                 <div className={styles.favCards}>
                   {APP_CONFIG.internetExplorer.favorites.map((fav) => (

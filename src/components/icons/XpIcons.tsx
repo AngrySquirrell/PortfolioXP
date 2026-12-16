@@ -44,6 +44,14 @@ export function PdfIcon({ size = 32, style, className }: IconProps) {
   return <RasterIcon src="/icons/pdf-48.png" size={size} style={style} className={className} />;
 }
 
+export function FolderIcon({ size = 32, style, className }: IconProps) {
+  return <RasterIcon src="/icons/doc-32.png" size={size} style={style} className={className} />;
+}
+
+export function ProjectsFolderIcon({ size = 32, style, className }: IconProps) {
+  return <RasterIcon src="/icons/app-307.png" size={size} style={style} className={className} />;
+}
+
 export function InternetExplorerIcon({ size = 32, style, className }: IconProps) {
   const src = size <= 20 ? '/icons/ie-16.png' : '/icons/ie-32.png';
   return <RasterIcon src={src} size={size} style={style} className={className} />;
@@ -55,6 +63,63 @@ export function ExecutableIcon({ size = 32, style, className }: IconProps) {
 
 export function WindowsFlagIcon({ size = 20, style, className }: IconProps) {
   return <RasterIcon src="/icons/windows-flag.png" size={size} style={style} className={className} />;
+}
+
+/** Icône XP classique pour les fichiers .doc (Word / WordPad). */
+export function WordDocIcon({ size = 32, style, className }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      style={style}
+      className={className}
+      aria-hidden="true"
+    >
+      <path
+        d="M5 3h15l7 7v19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"
+        fill="#ffffff"
+        stroke="#4f6d9a"
+        strokeWidth="1.5"
+      />
+      <path d="M20 3v7h7" fill="#d9e6fa" stroke="#4f6d9a" strokeWidth="1.3" strokeLinejoin="round" />
+      <rect x="7" y="7" width="11" height="10" rx="1.5" fill="#1e5bc6" />
+      <text
+        x="12.5"
+        y="15"
+        textAnchor="middle"
+        fill="#ffffff"
+        fontSize="8.5"
+        fontWeight="bold"
+        fontFamily="Georgia, serif"
+      >
+        W
+      </text>
+      <line x1="7" y1="20.5" x2="24" y2="20.5" stroke="#7f9db9" strokeWidth="1.4" />
+      <line x1="7" y1="24" x2="24" y2="24" stroke="#7f9db9" strokeWidth="1.4" />
+      <line x1="7" y1="27" x2="19" y2="27" stroke="#7f9db9" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+/** Icône XP pour un élément de projet dans le dossier `projets`. */
+export function ProjectFileIcon({ size = 32, style, className }: IconProps) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      style={style}
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="3" y="4" width="26" height="24" rx="3" fill="#ece9d8" stroke="#0054e3" strokeWidth="1.6" />
+      <rect x="3" y="4" width="26" height="6" rx="2" fill="#245edc" />
+      <circle cx="24.5" cy="7" r="1.2" fill="#ffffff" />
+      <rect x="6" y="13" width="20" height="12" fill="#ffffff" stroke="#aca899" strokeWidth="1" />
+      <path d="M11 17l-3 2 3 2M21 17l3 2-3 2M17 16l-2 6" fill="none" stroke="#1941a5" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 export function GitHubShortcutIcon({ size = 32, style, className }: IconProps) {
@@ -199,6 +264,10 @@ export function AppIcon({ appId, size = 32 }: { appId: ShortcutId; size?: number
       return <InternetExplorerIcon size={size} />;
     case 'keep-pushing':
       return <ExecutableIcon size={size} />;
+    case 'projets':
+      return <ProjectsFolderIcon size={size} />;
+    case 'doc':
+      return <FolderIcon size={size} />;
     case 'github':
       return <GitHubShortcutIcon size={size} />;
     case 'linkedin':

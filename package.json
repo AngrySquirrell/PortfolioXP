@@ -1,5 +1,5 @@
 {
-  "name": "sylvain-winxp-portfolio",
+  "name": "portfolio-xp",
   "private": true,
   "version": "1.0.0",
   "type": "module",
@@ -17,6 +17,8 @@
     "pdfjs-dist": "^6.5.438",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
     "three": "^0.187.0"
   },
   "devDependencies": {
@@ -34,6 +36,6 @@
     "sass-embedded": "^1.85.1",
     "typescript": "~5.7.2",
     "vite": "^6.2.0",
-    "vitest": "^3.0.8"
+    "vitest": "^5.1.2"
   }
 }

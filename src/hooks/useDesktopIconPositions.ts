@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ShortcutId, WindowPosition } from '../types/desktop';
 
-export const ICON_STORAGE_KEY = 'sylvain_winxp_icon_positions';
+export const ICON_STORAGE_KEY = 'portfolio_winxp_icon_positions';
 export const ICON_WIDTH = 122;
 export const ICON_HEIGHT = 84;
 const GRID_GAP_X = 8;

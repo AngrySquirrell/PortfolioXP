@@ -20,6 +20,8 @@ import type {
 export const DESKTOP_SHORTCUTS: DesktopShortcut[] = [
   { id: 'motivation', label: 'motivation.txt', kind: 'app' },
   { id: 'cv', label: 'curriculum_vitae.pdf', kind: 'app' },
+  { id: 'projets', label: 'projets', kind: 'app' },
+  { id: 'doc', label: 'doc', kind: 'app' },
   { id: 'ie', label: 'Internet Explorer', kind: 'app' },
   { id: 'keep-pushing', label: 'keep-pushing.exe', kind: 'app' },
   { id: 'credits', label: 'Credits.txt', kind: 'app' },
@@ -61,6 +63,18 @@ const DEFAULT_WINDOWS: Record<AppId, Omit<WindowState, 'isOpen' | 'isMinimized' 
     title: 'keep-pushing.exe',
     position: { x: 220, y: 50 },
     size: { width: 720, height: 520 },
+  },
+  projets: {
+    id: 'projets',
+    title: 'projets',
+    position: { x: 170, y: 48 },
+    size: { width: 700, height: 480 },
+  },
+  doc: {
+    id: 'doc',
+    title: 'doc',
+    position: { x: 200, y: 74 },
+    size: { width: 720, height: 500 },
   },
   credits: {
     id: 'credits',
