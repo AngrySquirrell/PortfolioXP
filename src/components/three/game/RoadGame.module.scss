@@ -58,3 +58,31 @@
   font-size: 11px;
   pointer-events: none;
 }
+
+.speedLines {
+  position: absolute;
+  inset: -12%;
+  pointer-events: none;
+  opacity: calc(var(--speed-intensity, 0) * 0.52);
+  transition: opacity 0.2s ease-out;
+  background: repeating-conic-gradient(
+    from 0deg at 50% 52%,
+    rgba(255, 255, 255, 0.22) 0deg 0.45deg,
+    transparent 0.45deg 6.8deg
+  );
+  mask-image: radial-gradient(ellipse 68% 60% at 50% 52%, transparent 56%, rgba(0, 0, 0, 0.85) 100%);
+  -webkit-mask-image: radial-gradient(ellipse 68% 60% at 50% 52%, transparent 56%, rgba(0, 0, 0, 0.85) 100%);
+  animation: speedPulse 0.18s steps(2, end) infinite;
+}
+
+@keyframes speedPulse {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  50% {
+    transform: scale(1.03) rotate(1.7deg);
+  }
+  100% {
+    transform: scale(1) rotate(3.4deg);
+  }
+}

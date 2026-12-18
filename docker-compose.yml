@@ -1,9 +1,23 @@
 services:
+  clippy-api:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: portfolio-xp-clippy-api
+    environment:
+      - PORT=3001
+      - PUBLIC_DIR=/app/public
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
+    restart: unless-stopped
+
   portfolio-xp:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: portfolio-xp
+    depends_on:
+      - clippy-api
     ports:
       - "8097:80"
     restart: unless-stopped
