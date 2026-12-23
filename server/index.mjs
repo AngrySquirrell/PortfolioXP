@@ -109,14 +109,21 @@ export function createClippyServer({
     if (!turns) {
       throw httpError(403, "Clippy n'attend pas de réponse.");
     }
-    if (!limiter.consumeDailyBudget()) {
-      throw httpError(429, 'Clippy a trop parlé pour aujourd’hui.');
-    }
 
-    const result = await requestClippyFromGemini(
-      { payload, turns, userReply },
-      { apiKey, models, publicDir, projectsFile, fetchImpl },
-    );
+    let result;
+    try {
+      if (!limiter.consumeDailyBudget()) {
+        throw httpError(429, 'Clippy a trop parlé pour aujourd’hui.');
+      }
+      result = await requestClippyFromGemini(
+        { payload, turns, userReply },
+        { apiKey, models, publicDir, projectsFile, fetchImpl },
+      );
+    } catch (err) {
+      // Le visiteur doit pouvoir renvoyer sa réponse après une panne.
+      if (userReply) replyTokens.release(payload.replyToken);
+      throw err;
+    }
 
     const nextTurns = userReply ? [...turns, { role: 'user', text: userReply }] : [];
     const repliesCount = nextTurns.filter((turn) => turn.role === 'user').length;

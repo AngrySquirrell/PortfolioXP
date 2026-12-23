@@ -26,12 +26,13 @@ function renderMessage(message: string) {
 
 /** Bulle jaune du Compagnon Office. Le champ de réponse n'existe que si Clippy y invite. */
 export function ClippyBubble({ bubble, isLoading, onReply, onClose, onExpire }: ClippyBubbleProps) {
-  const [reply, setReply] = useState('');
+  const hasFailed = bubble.failedReply !== undefined;
+  const [reply, setReply] = useState(bubble.failedReply ?? '');
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
-  const isBusy = isHovered || isFocused || isLoading || reply !== '';
+  const isBusy = isHovered || isFocused || isLoading || (reply !== '' && bubble.expectsReply);
 
-  // La bulle s'efface seule, sauf si le visiteur est en train de s'en servir.
+  // La bulle s'efface seule, sauf si le visiteur s'en sert ou si sa réponse attend un nouvel essai.
   useEffect(() => {
     if (isBusy) return;
     const delay =
@@ -61,7 +62,7 @@ export function ClippyBubble({ bubble, isLoading, onReply, onClose, onExpire }: 
         aria-label="Fermer la bulle de Clippy"
       />
       <Stack gap={8}>
-        <Text className={styles.message} role="status">
+        <Text className={styles.message} role={hasFailed ? 'alert' : 'status'}>
           {isLoading ? 'Hmm, laissez-moi réfléchir...' : renderMessage(bubble.message)}
         </Text>
 
@@ -82,21 +83,24 @@ export function ClippyBubble({ bubble, isLoading, onReply, onClose, onExpire }: 
                 ))}
               </Stack>
             )}
-            <form onSubmit={handleSubmit}>
-              <Group gap={5} wrap="nowrap">
-                <TextInput
-                  className={styles.replyInput}
-                  value={reply}
-                  onChange={(e) => setReply(e.currentTarget.value)}
-                  placeholder={bubble.replyPrompt ?? undefined}
-                  maxLength={MAX_REPLY_LENGTH}
-                  aria-label="Répondre à Clippy"
-                />
-                <button type="submit" className="xp-classic-btn" disabled={!reply.trim()}>
-                  OK
-                </button>
-              </Group>
-            </form>
+            {/* Une question locale n'accepte que ses choix : aucune IA ne lirait un texte libre. */}
+            {bubble.replyToken && (
+              <form onSubmit={handleSubmit}>
+                <Group gap={5} wrap="nowrap">
+                  <TextInput
+                    className={styles.replyInput}
+                    value={reply}
+                    onChange={(e) => setReply(e.currentTarget.value)}
+                    placeholder={bubble.replyPrompt ?? undefined}
+                    maxLength={MAX_REPLY_LENGTH}
+                    aria-label="Répondre à Clippy"
+                  />
+                  <button type="submit" className="xp-classic-btn" disabled={!reply.trim()}>
+                    {hasFailed ? 'Réessayer' : 'OK'}
+                  </button>
+                </Group>
+              </form>
+            )}
           </>
         )}
       </Stack>

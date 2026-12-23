@@ -16,6 +16,14 @@ export const CLIPPY_RATE_LIMIT = {
 /** Nombre d'actions récentes du visiteur conservées pour le modèle. */
 export const CLIPPY_JOURNAL_SIZE = 20;
 
+/** Avertissements affichés quand la réponse du visiteur n'a pas pu être traitée. */
+export const CLIPPY_REPLY_ERRORS = {
+  retry:
+    'Désolé, je n’ai pas pu traiter votre réponse : le service est momentanément indisponible. Votre texte est conservé, vous pouvez réessayer.',
+  expired:
+    'Désolé, votre réponse n’a pas pu être envoyée : ma question a expiré. Cliquez sur moi si vous voulez une autre astuce.',
+} as const;
+
 /** Clé localStorage mémorisant si le visiteur a masqué Clippy. */
 export const CLIPPY_VISIBILITY_KEY = 'portfolio_winxp_clippy_visibility';
 

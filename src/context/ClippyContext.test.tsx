@@ -113,6 +113,35 @@ describe('Clippy', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
 
+  it('avertit le visiteur quand sa réponse échoue, puis la renvoie sans la ressaisir', async () => {
+    response = QUESTION;
+    renderClippy();
+    await advance(CLIPPY_RATE_LIMIT.initialGreetingDelayMs);
+    fetchMock.mockImplementationOnce(async () => ({ ok: false, status: 502 }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Je suis recruteur' } });
+    fireEvent.click(screen.getByText('OK'));
+    await advance(0);
+    expect(screen.getByRole('alert')).toHaveTextContent(/pas pu traiter votre réponse/);
+    expect(screen.getByRole('textbox')).toHaveValue('Je suis recruteur');
+
+    response = TIP;
+    fireEvent.click(screen.getByText('Réessayer'));
+    await advance(0);
+    expect(sentPayload(2)).toMatchObject({ userReply: 'Je suis recruteur', replyToken: 'jeton' });
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('ne propose pas de réessayer une question expirée', async () => {
+    response = QUESTION;
+    renderClippy();
+    await advance(CLIPPY_RATE_LIMIT.initialGreetingDelayMs);
+    fetchMock.mockImplementationOnce(async () => ({ ok: false, status: 403 }));
+    fireEvent.click(screen.getByText('Oui'));
+    await advance(0);
+    expect(screen.getByRole('alert')).toHaveTextContent(/a expiré/);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
   it('efface la bulle seule, puis réagit de nouveau après le délai', async () => {
     renderClippy();
     await advance(CLIPPY_RATE_LIMIT.initialGreetingDelayMs);
@@ -146,6 +175,7 @@ describe('Clippy', () => {
     renderClippy();
     await advance(CLIPPY_RATE_LIMIT.initialGreetingDelayMs);
     expect(screen.getByRole('status')).toHaveTextContent(/portfolio Windows XP/);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByText('Voir le CV'));
     await advance(0);

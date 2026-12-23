@@ -34,5 +34,10 @@ export function createReplyTokens(secret = randomBytes(32)) {
       used.set(id, exp);
       return turns;
     },
+    /** Rend de nouveau utilisable un jeton déjà validé, quand Clippy n'a pas pu répondre. */
+    release(token) {
+      const { id } = JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString('utf8'));
+      used.delete(id);
+    },
   };
 }

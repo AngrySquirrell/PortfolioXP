@@ -13,9 +13,10 @@ import {
   CLIPPY_ACTION_RULES,
   CLIPPY_JOURNAL_SIZE,
   CLIPPY_RATE_LIMIT,
+  CLIPPY_REPLY_ERRORS,
   CLIPPY_VISIBILITY_KEY,
 } from '../config/clippyConfig';
-import { fetchClippyReaction } from '../services/clippyClient';
+import { ClippyReplyError, fetchClippyReaction } from '../services/clippyClient';
 import type {
   ClippyAction,
   ClippyAnimation,
@@ -186,7 +187,7 @@ export function ClippyProvider({ children }: { children: ReactNode }) {
       triggerAnimation('think', 25_000);
 
       const now = Date.now();
-      const response = await fetchClippyReaction({
+      const request: ClippyRequestPayload = {
         ...options,
         action,
         context: {
@@ -201,14 +202,33 @@ export function ClippyProvider({ children }: { children: ReactNode }) {
           secondsAgo: Math.round((now - at) / 1000),
         })),
         previousMessages: previousMessagesRef.current,
-      });
+      };
+
+      let bubble: Omit<ClippyBubbleData, 'id'>;
+      try {
+        bubble = await fetchClippyReaction(request);
+      } catch (err) {
+        const canRetry = err instanceof ClippyReplyError && err.canRetry;
+        bubble = {
+          message: canRetry ? CLIPPY_REPLY_ERRORS.retry : CLIPPY_REPLY_ERRORS.expired,
+          animation: 'alert',
+          sound: 'exclamation',
+          expectsReply: canRetry,
+          replyPrompt: null,
+          quickReplies: [],
+          replyToken: options.replyToken,
+          failedReply: options.userReply,
+        };
+      }
 
       if (requestId !== requestIdRef.current) return;
-      previousMessagesRef.current = [...previousMessagesRef.current, response.message].slice(-3);
+      if (bubble.failedReply === undefined) {
+        previousMessagesRef.current = [...previousMessagesRef.current, bubble.message].slice(-3);
+      }
       updateLoading(false);
-      updateBubble({ ...response, id: `clippy-${requestId}` });
-      triggerAnimation(response.animation, 3500);
-      playSound(response.sound);
+      updateBubble({ ...bubble, id: `clippy-${requestId}` });
+      triggerAnimation(bubble.animation, 3500);
+      playSound(bubble.sound);
     },
     [triggerAnimation, updateBubble, updateLoading],
   );

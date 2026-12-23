@@ -125,6 +125,18 @@ describe('API Clippy', () => {
     expect(geminiFetch).toHaveBeenCalledTimes(2);
   });
 
+  it('laisse renvoyer une réponse quand Gemini était en panne', async () => {
+    await start();
+    const { body } = await post(ACTION);
+    const reply = { ...ACTION, userReply: 'Oui', replyToken: body.replyToken };
+    geminiFetch.mockImplementation(async () => ({ ok: false, status: 503, text: async () => '' }));
+    expect((await post(reply)).status).toBe(502);
+
+    geminiFetch.mockImplementation(async () => geminiReply(QUESTION));
+    expect((await post(reply)).status).toBe(200);
+    expect((await post(reply)).status).toBe(403);
+  });
+
   it('n’essaie pas le secours si la clé ou la requête est refusée', async () => {
     geminiFetch = vi.fn(async () => ({ ok: false, status: 400, text: async () => 'bad key' }));
     await start();

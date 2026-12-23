@@ -49,6 +49,8 @@ export interface ClippyAiResponse {
 
 export interface ClippyBubbleData extends ClippyAiResponse {
   id: string;
+  /** Réponse du visiteur restée sans suite à cause d'une panne : la bulle l'en avertit. */
+  failedReply?: string;
 }
 
 export interface ClippyRuntimeContext {
