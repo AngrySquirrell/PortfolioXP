@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { CloseButton, Group, Stack, Text, TextInput } from '@mantine/core';
+import { getClippyLink } from '../../services/clippyCommands';
 import type { ClippyBubbleData } from '../../types/clippy';
 import styles from './ClippyBubble.module.scss';
 
@@ -27,6 +28,7 @@ function renderMessage(message: string) {
 /** Bulle jaune du Compagnon Office. Le champ de réponse n'existe que si Clippy y invite. */
 export function ClippyBubble({ bubble, isLoading, onReply, onClose, onExpire }: ClippyBubbleProps) {
   const hasFailed = bubble.failedReply !== undefined;
+  const link = getClippyLink(bubble.command);
   const [reply, setReply] = useState(bubble.failedReply ?? '');
   const [isHovered, setIsHovered] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
@@ -65,6 +67,18 @@ export function ClippyBubble({ bubble, isLoading, onReply, onClose, onExpire }: 
         <Text className={styles.message} role={hasFailed ? 'alert' : 'status'}>
           {isLoading ? 'Hmm, laissez-moi réfléchir...' : renderMessage(bubble.message)}
         </Text>
+
+        {link && !isLoading && (
+          <a
+            className={styles.quickReply}
+            href={link.externalUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span className={styles.bullet} aria-hidden="true" />
+            Ouvrir {link.label} ↗
+          </a>
+        )}
 
         {bubble.expectsReply && !isLoading && (
           <>

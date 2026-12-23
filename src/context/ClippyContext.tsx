@@ -16,6 +16,7 @@ import {
   CLIPPY_REPLY_ERRORS,
   CLIPPY_VISIBILITY_KEY,
 } from '../config/clippyConfig';
+import { runClippyCommand } from '../services/clippyCommands';
 import { ClippyReplyError, fetchClippyReaction } from '../services/clippyClient';
 import type {
   ClippyAction,
@@ -112,7 +113,7 @@ const ClippyContext = createContext<ClippyContextValue | null>(null);
 const ClippyEmitContext = createContext<EmitClippyAction | null>(null);
 
 export function ClippyProvider({ children }: { children: ReactNode }) {
-  const { windows, activeWindowId } = useWindowManager();
+  const { windows, activeWindowId, openApp, closeWindow, minimizeAll } = useWindowManager();
   const [isVisible, setIsVisible] = useState(loadVisibility);
   const [isLoading, setIsLoading] = useState(false);
   const [animation, setAnimation] = useState<ClippyAnimation>('idle');
@@ -130,6 +131,8 @@ export function ClippyProvider({ children }: { children: ReactNode }) {
   });
   const windowsRef = useRef(windows);
   const activeWindowIdRef = useRef(activeWindowId);
+  const commandActionsRef = useRef({ openApp, closeWindow, minimizeAll });
+  commandActionsRef.current = { openApp, closeWindow, minimizeAll };
   windowsRef.current = windows;
   activeWindowIdRef.current = activeWindowId;
 
@@ -229,6 +232,10 @@ export function ClippyProvider({ children }: { children: ReactNode }) {
       updateBubble({ ...bubble, id: `clippy-${requestId}` });
       triggerAnimation(bubble.animation, 3500);
       playSound(bubble.sound);
+      // Clippy n'agit que sur demande du visiteur, jamais lors d'une réaction spontanée.
+      if (options.userReply && bubble.command) {
+        runClippyCommand(bubble.command, commandActionsRef.current);
+      }
     },
     [triggerAnimation, updateBubble, updateLoading],
   );

@@ -101,9 +101,11 @@ function createInitialWindows(): Record<AppId, WindowState> {
 interface WindowManagerContextValue {
   windows: Record<AppId, WindowState>;
   activeWindowId: AppId | null;
-  openApp: (id: AppId) => void;
+  /** `itemId` désigne un projet ou un document à afficher directement dans la fenêtre. */
+  openApp: (id: AppId, itemId?: string) => void;
   closeWindow: (id: AppId) => void;
   minimizeWindow: (id: AppId) => void;
+  minimizeAll: () => void;
   toggleMinimizeFromTaskbar: (id: AppId) => void;
   toggleMaximizeWindow: (id: AppId) => void;
   focusWindow: (id: AppId) => void;
@@ -127,12 +129,14 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
         ...prev[id],
         isMinimized: false,
         zIndex: nextZ,
+        // Une fenêtre restaurée est remontée : la demande déjà traitée ne doit pas être rejouée.
+        target: undefined,
       },
     }));
     setActiveWindowId(id);
   }, []);
 
-  const openApp = useCallback((id: AppId) => {
+  const openApp = useCallback((id: AppId, itemId?: string) => {
     topZIndexRef.current += 1;
     const nextZ = topZIndexRef.current;
     setWindows((prev) => ({
@@ -142,6 +146,7 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
         isOpen: true,
         isMinimized: false,
         zIndex: nextZ,
+        target: itemId === undefined ? undefined : { itemId },
       },
     }));
     setActiveWindowId(id);
@@ -184,6 +189,12 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
       return updated;
     });
   }, []);
+
+  const minimizeAll = useCallback(() => {
+    (Object.keys(windows) as AppId[]).forEach((id) => {
+      if (windows[id].isOpen && !windows[id].isMinimized) minimizeWindow(id);
+    });
+  }, [minimizeWindow, windows]);
 
   const toggleMinimizeFromTaskbar = useCallback(
     (id: AppId) => {
@@ -243,6 +254,7 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
       openApp,
       closeWindow,
       minimizeWindow,
+      minimizeAll,
       toggleMinimizeFromTaskbar,
       toggleMaximizeWindow,
       focusWindow,
@@ -253,6 +265,7 @@ export function WindowManagerProvider({ children }: { children: ReactNode }) {
       activeWindowId,
       closeWindow,
       focusWindow,
+      minimizeAll,
       minimizeWindow,
       openApp,
       resetWindows,

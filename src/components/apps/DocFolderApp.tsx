@@ -5,6 +5,7 @@ import remarkGfm from 'remark-gfm';
 import { DOC_FILES, type DocFileEntry } from 'virtual:doc-manifest';
 import { FolderIcon, WordDocIcon } from '../icons/XpIcons';
 import { useClippyEmit } from '../../context/ClippyContext';
+import { useWindowManager } from '../../context/WindowManagerContext';
 import styles from './DocFolderApp.module.scss';
 
 type ViewMode = 'icons' | 'details';
@@ -36,6 +37,7 @@ export function DocFolderApp() {
   const [reloadNonce, setReloadNonce] = useState<number>(0);
 
   const emitClippyAction = useClippyEmit();
+  const { target } = useWindowManager().windows.doc;
 
   const selectedDoc: DocFileEntry | null =
     DOC_FILES.find((d) => d.id === selectedId) ?? null;
@@ -98,6 +100,11 @@ export function DocFolderApp() {
       signature: `doc:open:${id}`,
     });
   };
+
+  // Ouverture demandée depuis l'extérieur de la fenêtre, par exemple par Clippy.
+  useEffect(() => {
+    if (target) openDocument(target.itemId);
+  }, [target]);
 
   const goParent = () => {
     setOpenedId(null);

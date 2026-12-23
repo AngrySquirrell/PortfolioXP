@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Badge, Group, Stack, Text } from '@mantine/core';
 import { PERSONAL_PROJECTS, type ProjectItem } from '../../config/projectsConfig';
 import { useClippyEmit } from '../../context/ClippyContext';
+import { useWindowManager } from '../../context/WindowManagerContext';
 import { FolderIcon, ProjectFileIcon } from '../icons/XpIcons';
 import styles from './ProjectsFolderApp.module.scss';
 
@@ -21,6 +22,7 @@ export function ProjectsFolderApp() {
   const [openedProjectId, setOpenedProjectId] = useState<string | null>(null);
 
   const emitClippyAction = useClippyEmit();
+  const { target } = useWindowManager().windows.projets;
 
   const selectedProject =
     PERSONAL_PROJECTS.find((p) => p.id === selectedId) ?? null;
@@ -47,6 +49,11 @@ export function ProjectsFolderApp() {
       });
     }
   };
+
+  // Ouverture demandée depuis l'extérieur de la fenêtre, par exemple par Clippy.
+  useEffect(() => {
+    if (target) openProject(target.itemId);
+  }, [target]);
 
   const goParent = () => {
     setOpenedProjectId(null);

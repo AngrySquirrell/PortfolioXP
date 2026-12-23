@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MantineProvider } from '@mantine/core';
 import { ClippyAssistant } from '../components/clippy/ClippyAssistant';
 import { CLIPPY_RATE_LIMIT } from '../config/clippyConfig';
-import type { ClippyAiResponse, ClippyRequestPayload } from '../types/clippy';
+import type { ClippyAiResponse, ClippyCommand, ClippyRequestPayload } from '../types/clippy';
 import {
   ClippyProvider,
   shouldTriggerClippy,
@@ -35,7 +35,8 @@ const fetchMock = vi.fn();
 
 function TestControls() {
   const emit = useClippyEmit();
-  const { openApp } = useWindowManager();
+  const { openApp, windows } = useWindowManager();
+  const opened = Object.values(windows).filter((win) => win.isOpen);
   return (
     <>
       <button type="button" onClick={() => openApp('cv')}>
@@ -44,6 +45,9 @@ function TestControls() {
       <button type="button" onClick={() => emit({ type: 'desktop:minimize_all' })}>
         Réduire
       </button>
+      <div data-testid="fenetres">
+        {opened.map((win) => [win.id, win.target?.itemId].filter(Boolean).join(':')).join(' ')}
+      </div>
     </>
   );
 }
@@ -180,7 +184,47 @@ describe('Clippy', () => {
     fireEvent.click(screen.getByText('Voir le CV'));
     await advance(0);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('status')).toHaveTextContent(/curriculum_vitae\.pdf/);
+    expect(screen.getByText(/Voici/)).toHaveTextContent(/curriculum_vitae\.pdf/);
+    expect(screen.getByTestId('fenetres')).toHaveTextContent('cv');
+  });
+
+  it.each([
+    [{ type: 'open_app', target: 'cv' }, 'cv'],
+    [{ type: 'open_project', target: 'Hycoon' }, 'projets:hycoon'],
+    [{ type: 'open_project', target: 'inconnu' }, 'projets'],
+    [{ type: 'open_doc', target: 'AppyBonsai.md' }, 'doc:AppyBonsai'],
+    [{ type: 'open_app', target: 'excel' }, ''],
+  ] as Array<[ClippyCommand, string]>)('exécute %o à la demande du visiteur', async (command, expected) => {
+    response = QUESTION;
+    renderClippy();
+    await advance(CLIPPY_RATE_LIMIT.initialGreetingDelayMs);
+    response = { ...TIP, command };
+    fireEvent.click(screen.getByText('Oui'));
+    await advance(0);
+    expect(screen.getByTestId('fenetres').textContent).toBe(expected);
+    // L'ouverture faite par Clippy ne le fait pas réagir à son tour.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('n’agit pas lors d’une réaction spontanée', async () => {
+    response = { ...TIP, command: { type: 'open_app', target: 'cv' } };
+    renderClippy();
+    await advance(CLIPPY_RATE_LIMIT.initialGreetingDelayMs);
+    expect(screen.getByText('Une astuce')).toBeInTheDocument();
+    expect(screen.getByTestId('fenetres').textContent).toBe('');
+  });
+
+  it('propose un lien externe à cliquer', async () => {
+    response = QUESTION;
+    renderClippy();
+    await advance(CLIPPY_RATE_LIMIT.initialGreetingDelayMs);
+    response = { ...TIP, command: { type: 'open_link', target: 'github' } };
+    fireEvent.click(screen.getByText('Oui'));
+    await advance(0);
+    expect(screen.getByRole('link', { name: /Ouvrir GitHub/ })).toHaveAttribute(
+      'href',
+      expect.stringContaining('github.com'),
+    );
   });
 });
 

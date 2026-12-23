@@ -28,6 +28,8 @@ export interface WindowState {
   zIndex: number;
   position: WindowPosition;
   size: WindowSize;
+  /** Élément (projet, document) à afficher dans la fenêtre. Un nouvel objet relance la demande. */
+  target?: { itemId: string };
 }
 
 export interface DesktopShortcut {
