@@ -1,7 +1,7 @@
 import { getFallbackClippyResponse } from '../config/clippyConfig';
 import type { ClippyAiResponse, ClippyRequestPayload } from '../types/clippy';
 
-const CLIENT_TIMEOUT_MS = 12_000;
+const CLIENT_TIMEOUT_MS = 24_000;
 
 function isValidClippyAiResponse(value: unknown): value is ClippyAiResponse {
   if (!value || typeof value !== 'object') return false;

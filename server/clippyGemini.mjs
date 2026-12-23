@@ -8,11 +8,12 @@ import { getPublicPdfParts, loadProjectsContext, loadPublicTextContext } from '.
 
 export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 /** Modèles de secours, essayés dans l'ordre quand le principal est saturé ou en panne. */
-export const DEFAULT_FALLBACK_MODELS = ['gemini-2.5-flash-lite', 'gemini-3.6-flash'];
-/** Budget total, inférieur au délai du navigateur (12 s) même après l'attente du CV. */
-const TOTAL_TIMEOUT_MS = 9_000;
-const ATTEMPT_TIMEOUT_MS = 5_000;
-const MIN_ATTEMPT_MS = 1_000;
+export const DEFAULT_FALLBACK_MODELS = ['gemini-3.1-flash-lite', 'gemini-3.6-flash'];
+const MINIMAL_THINKING_MODELS = new Set([DEFAULT_MODEL, ...DEFAULT_FALLBACK_MODELS]);
+/** Budget total, inférieur au délai du navigateur (24 s) même après l'attente du CV. */
+const TOTAL_TIMEOUT_MS = 20_000;
+const ATTEMPT_TIMEOUT_MS = 8_000;
+const MIN_ATTEMPT_MS = 2_000;
 /** Au-delà, on répond sans le CV plutôt que de faire attendre le visiteur. */
 const PDF_WAIT_MS = 2_500;
 export const MAX_USER_REPLY_LEN = 400;
@@ -195,7 +196,14 @@ function isModelUnavailable(status) {
   return status === 404 || status === 408 || status === 429 || status >= 500;
 }
 
-async function callModel(model, body, { apiKey, fetchImpl, timeoutMs }) {
+/** Une bulle n'exige pas de raisonnement : on réduit la réflexion, qui ralentit la réponse. */
+export function getThinkingConfig(model) {
+  if (MINIMAL_THINKING_MODELS.has(model)) return { thinkingLevel: 'MINIMAL' };
+  // Les modèles antérieurs à Gemini 3 refusent ce réglage ; certains récents n'ont pas « minimal ».
+  return /^gemini-([3-9]|\d{2})/.test(model) ? { thinkingLevel: 'LOW' } : undefined;
+}
+
+async function callModel(model, requestBody, { apiKey, fetchImpl, timeoutMs }) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model,
   )}:generateContent`;
@@ -206,7 +214,13 @@ async function callModel(model, body, { apiKey, fetchImpl, timeoutMs }) {
       'Content-Type': 'application/json',
       'x-goog-api-key': apiKey,
     },
-    body,
+    body: JSON.stringify({
+      ...requestBody,
+      generationConfig: {
+        ...requestBody.generationConfig,
+        thinkingConfig: getThinkingConfig(model),
+      },
+    }),
     signal: AbortSignal.timeout(timeoutMs),
   });
 
@@ -249,22 +263,30 @@ export async function requestClippyFromGemini(
     publicDir ? loadPdfPartsQuickly(publicDir, apiKey, fetchImpl) : [],
   ]);
   const publicText = [projectsText, filesText].filter(Boolean).join('\n\n');
-  const body = JSON.stringify(
-    buildGeminiRequestBody({ payload, turns, userReply, publicText, pdfParts }),
-  );
+  const requestBody = buildGeminiRequestBody({
+    payload,
+    turns,
+    userReply,
+    publicText,
+    pdfParts,
+  });
 
   const deadline = Date.now() + TOTAL_TIMEOUT_MS;
   for (const model of models) {
-    const remainingMs = deadline - Date.now();
+    const startedAt = Date.now();
+    const remainingMs = deadline - startedAt;
     if (remainingMs < MIN_ATTEMPT_MS) break;
     try {
-      return await callModel(model, body, {
+      const result = await callModel(model, requestBody, {
         apiKey,
         fetchImpl,
         timeoutMs: Math.min(ATTEMPT_TIMEOUT_MS, remainingMs),
       });
+      console.log(`[clippy-api] ${model} : réponse en ${Date.now() - startedAt} ms`);
+      return result;
     } catch (err) {
-      console.error(`[clippy-api] ${model} : ${err instanceof Error ? err.message : err}`);
+      const reason = err instanceof Error ? err.message : err;
+      console.error(`[clippy-api] ${model} : ${reason} (après ${Date.now() - startedAt} ms)`);
       if (err?.isFatal) break;
     }
   }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildGeminiRequestBody, describeVisit } from './clippyGemini.mjs';
+import { buildGeminiRequestBody, describeVisit, getThinkingConfig } from './clippyGemini.mjs';
 import path from 'node:path';
 import { createClippyServer } from './index.mjs';
 import { loadProjectsContext, loadPublicTextContext } from './publicContext.mjs';
@@ -55,6 +55,7 @@ describe('API Clippy', () => {
   beforeEach(() => {
     geminiFetch = vi.fn(async () => geminiReply(QUESTION));
     vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'log').mockImplementation(() => {});
   });
 
   afterEach(async () => {
@@ -168,6 +169,12 @@ describe('contexte transmis à Gemini', () => {
     const files = await loadPublicTextContext(path.join(root, 'public'));
     expect(files).toContain('public/files/motivation.txt');
     expect(files).toMatch(/public\/doc\/.+\.md/);
+  });
+
+  it('réduit la réflexion au niveau accepté par chaque modèle', () => {
+    expect(getThinkingConfig('gemini-3.6-flash')).toEqual({ thinkingLevel: 'MINIMAL' });
+    expect(getThinkingConfig('gemini-3.8-flash')).toEqual({ thinkingLevel: 'LOW' });
+    expect(getThinkingConfig('gemini-2.5-flash')).toBeUndefined();
   });
 
   it('termine toujours la conversation par un tour utilisateur', () => {

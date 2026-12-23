@@ -183,7 +183,7 @@ export function ClippyProvider({ children }: { children: ReactNode }) {
       const requestId = requestIdRef.current;
       lastActionRef.current = action;
       updateLoading(true);
-      triggerAnimation('think', 15_000);
+      triggerAnimation('think', 25_000);
 
       const now = Date.now();
       const response = await fetchClippyReaction({
