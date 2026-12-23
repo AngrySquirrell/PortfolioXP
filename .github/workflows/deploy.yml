@@ -1,4 +1,4 @@
-name: Déploiement
+name: Tests et déploiement
 
 on:
   push:
@@ -13,7 +13,24 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      # Vérifie aussi les types et le build de production.
+      - run: npm run build
+
   deploy:
+    needs: test
     # Un lancement manuel depuis une autre branche ne déploie rien.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -29,11 +46,13 @@ jobs:
           (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key)
           printf '%s\n' "$HOST_KEY" > ~/.ssh/known_hosts
 
+      # Déploie le commit testé, même si main a avancé entre-temps.
       - name: Déployer
         run: |
           ssh -n -i ~/.ssh/deploy_key -o BatchMode=yes -o ServerAliveInterval=30 louisrvl@home.louisrvl.fr "bash -exc '
             cd ~/dev/PortfolioXP
             git switch main
-            git pull --ff-only
+            git fetch origin main
+            git merge --ff-only $GITHUB_SHA
             docker compose up -d --build
           '"
