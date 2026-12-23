@@ -32,7 +32,7 @@ describe('API Clippy', () => {
   const start = async (options = {}) => {
     server = createClippyServer({
       apiKey: 'test-key',
-      model: 'test-model',
+      models: ['principal', 'secours'],
       publicDir: null,
       projectsFile: null,
       fetchImpl: geminiFetch,
@@ -111,6 +111,26 @@ describe('API Clippy', () => {
     expect(JSON.stringify(body)).not.toContain('secret');
   });
 
+  it('bascule sur le modèle de secours quand le principal est saturé', async () => {
+    geminiFetch = vi.fn(async (url) =>
+      url.includes('/principal:')
+        ? { ok: false, status: 503, text: async () => 'high demand' }
+        : geminiReply(QUESTION),
+    );
+    await start();
+    const { status, body } = await post(ACTION);
+    expect(status).toBe(200);
+    expect(body.message).toBe(QUESTION.message);
+    expect(geminiFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('n’essaie pas le secours si la clé ou la requête est refusée', async () => {
+    geminiFetch = vi.fn(async () => ({ ok: false, status: 400, text: async () => 'bad key' }));
+    await start();
+    expect((await post(ACTION)).status).toBe(502);
+    expect(geminiFetch).toHaveBeenCalledTimes(1);
+  });
+
   it('signale une réponse tronquée au lieu d’inventer une réplique', async () => {
     geminiFetch = vi.fn(async () => ({
       ok: true,
@@ -120,7 +140,7 @@ describe('API Clippy', () => {
     }));
     await start();
     expect((await post(ACTION)).status).toBe(502);
-    expect(console.error).toHaveBeenCalledWith('[clippy-api]', expect.stringContaining('MAX_TOKENS'));
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('MAX_TOKENS'));
   });
 });
 

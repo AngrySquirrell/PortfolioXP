@@ -7,7 +7,12 @@ import {
 import { getPublicPdfParts, loadProjectsContext, loadPublicTextContext } from './publicContext.mjs';
 
 export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
-const REQUEST_TIMEOUT_MS = 8_000;
+/** Modèles de secours, essayés dans l'ordre quand le principal est saturé ou en panne. */
+export const DEFAULT_FALLBACK_MODELS = ['gemini-2.5-flash-lite', 'gemini-3.6-flash'];
+/** Budget total, inférieur au délai du navigateur (12 s) même après l'attente du CV. */
+const TOTAL_TIMEOUT_MS = 9_000;
+const ATTEMPT_TIMEOUT_MS = 5_000;
+const MIN_ATTEMPT_MS = 1_000;
 /** Au-delà, on répond sans le CV plutôt que de faire attendre le visiteur. */
 const PDF_WAIT_MS = 2_500;
 export const MAX_USER_REPLY_LEN = 400;
@@ -185,20 +190,12 @@ async function loadPdfPartsQuickly(publicDir, apiKey, fetchImpl) {
   }
 }
 
-/**
- * Appelle l'API Google Gemini pour générer une réplique structurée de Clippy.
- */
-export async function requestClippyFromGemini(
-  { payload, turns, userReply },
-  { apiKey, model = DEFAULT_MODEL, publicDir, projectsFile, fetchImpl = fetch },
-) {
-  const [filesText, projectsText, pdfParts] = await Promise.all([
-    publicDir ? loadPublicTextContext(publicDir) : '',
-    projectsFile ? loadProjectsContext(projectsFile) : '',
-    publicDir ? loadPdfPartsQuickly(publicDir, apiKey, fetchImpl) : [],
-  ]);
-  const publicText = [projectsText, filesText].filter(Boolean).join('\n\n');
+/** Pannes propres à un modèle : un autre peut réussir. Une clé ou une requête invalide échouerait partout. */
+function isModelUnavailable(status) {
+  return status === 404 || status === 408 || status === 429 || status >= 500;
+}
 
+async function callModel(model, body, { apiKey, fetchImpl, timeoutMs }) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model,
   )}:generateContent`;
@@ -209,15 +206,17 @@ export async function requestClippyFromGemini(
       'Content-Type': 'application/json',
       'x-goog-api-key': apiKey,
     },
-    body: JSON.stringify(
-      buildGeminiRequestBody({ payload, turns, userReply, publicText, pdfParts }),
-    ),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    body,
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   if (!response.ok) {
     const errorText = await response.text().catch(() => '');
-    throw upstreamError(`Gemini HTTP ${response.status}: ${errorText.slice(0, 300)}`);
+    const err = upstreamError(
+      `HTTP ${response.status} ${errorText.replace(/\s+/g, ' ').slice(0, 300)}`,
+    );
+    err.isFatal = !isModelUnavailable(response.status);
+    throw err;
   }
 
   const data = await response.json();
@@ -231,7 +230,43 @@ export async function requestClippyFromGemini(
     return sanitizeClippyResponse(JSON.parse(rawText));
   } catch {
     throw upstreamError(
-      `Réponse Gemini vide ou tronquée (finishReason=${candidate?.finishReason ?? 'inconnu'})`,
+      `réponse vide ou tronquée (finishReason=${candidate?.finishReason ?? 'inconnu'})`,
     );
   }
+}
+
+/**
+ * Demande une réplique structurée à Gemini, en essayant chaque modèle dans l'ordre
+ * tant que le précédent est indisponible et qu'il reste du temps.
+ */
+export async function requestClippyFromGemini(
+  { payload, turns, userReply },
+  { apiKey, models = [DEFAULT_MODEL], publicDir, projectsFile, fetchImpl = fetch },
+) {
+  const [filesText, projectsText, pdfParts] = await Promise.all([
+    publicDir ? loadPublicTextContext(publicDir) : '',
+    projectsFile ? loadProjectsContext(projectsFile) : '',
+    publicDir ? loadPdfPartsQuickly(publicDir, apiKey, fetchImpl) : [],
+  ]);
+  const publicText = [projectsText, filesText].filter(Boolean).join('\n\n');
+  const body = JSON.stringify(
+    buildGeminiRequestBody({ payload, turns, userReply, publicText, pdfParts }),
+  );
+
+  const deadline = Date.now() + TOTAL_TIMEOUT_MS;
+  for (const model of models) {
+    const remainingMs = deadline - Date.now();
+    if (remainingMs < MIN_ATTEMPT_MS) break;
+    try {
+      return await callModel(model, body, {
+        apiKey,
+        fetchImpl,
+        timeoutMs: Math.min(ATTEMPT_TIMEOUT_MS, remainingMs),
+      });
+    } catch (err) {
+      console.error(`[clippy-api] ${model} : ${err instanceof Error ? err.message : err}`);
+      if (err?.isFatal) break;
+    }
+  }
+  throw upstreamError(`Aucun modèle Gemini n'a répondu (${models.join(', ')})`);
 }

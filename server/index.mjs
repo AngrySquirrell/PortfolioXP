@@ -1,7 +1,12 @@
 import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DEFAULT_MODEL, MAX_USER_REPLY_LEN, requestClippyFromGemini } from './clippyGemini.mjs';
+import {
+  DEFAULT_FALLBACK_MODELS,
+  DEFAULT_MODEL,
+  MAX_USER_REPLY_LEN,
+  requestClippyFromGemini,
+} from './clippyGemini.mjs';
 import { getPublicPdfParts } from './publicContext.mjs';
 import { createRateLimiter, getClientIp } from './rateLimiter.mjs';
 import { createReplyTokens } from './replyToken.mjs';
@@ -14,7 +19,16 @@ function readNumberEnv(name, fallback) {
 
 const PORT = readNumberEnv('PORT', 3001);
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
-const GEMINI_MODEL = (process.env.GEMINI_MODEL || '').trim() || DEFAULT_MODEL;
+/** Modèle principal puis modèles de secours, sans doublon. Une liste vide désactive le secours. */
+const GEMINI_MODELS = [
+  ...new Set([
+    (process.env.GEMINI_MODEL || '').trim() || DEFAULT_MODEL,
+    ...(process.env.GEMINI_FALLBACK_MODELS ?? DEFAULT_FALLBACK_MODELS.join(','))
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean),
+  ]),
+];
 const PUBLIC_DIR = process.env.PUBLIC_DIR
   ? path.resolve(process.env.PUBLIC_DIR)
   : path.resolve(process.cwd(), 'public');
@@ -65,7 +79,7 @@ function readJsonBody(req) {
 
 export function createClippyServer({
   apiKey = GEMINI_API_KEY,
-  model = GEMINI_MODEL,
+  models = GEMINI_MODELS,
   publicDir = PUBLIC_DIR,
   projectsFile = PROJECTS_FILE,
   trustedHops = readNumberEnv('TRUSTED_PROXY_HOPS', 1),
@@ -101,7 +115,7 @@ export function createClippyServer({
 
     const result = await requestClippyFromGemini(
       { payload, turns, userReply },
-      { apiKey, model, publicDir, projectsFile, fetchImpl },
+      { apiKey, models, publicDir, projectsFile, fetchImpl },
     );
 
     const nextTurns = userReply ? [...turns, { role: 'user', text: userReply }] : [];
@@ -125,7 +139,7 @@ export function createClippyServer({
     const urlPath = (req.url || '/').split('?')[0];
 
     if (req.method === 'GET' && urlPath === '/api/health') {
-      sendJson(res, 200, { ok: true, configured: Boolean(apiKey), model });
+      sendJson(res, 200, { ok: true, configured: Boolean(apiKey), models });
       return;
     }
     if (req.method !== 'POST' || urlPath !== '/api/clippy') {
@@ -152,7 +166,7 @@ const isMainModule =
 if (isMainModule) {
   createClippyServer().listen(PORT, '0.0.0.0', () => {
     console.log(
-      `[clippy-api] listening on :${PORT} (model=${GEMINI_MODEL}, configured=${Boolean(
+      `[clippy-api] listening on :${PORT} (models=${GEMINI_MODELS.join(' > ')}, configured=${Boolean(
         GEMINI_API_KEY,
       )})`,
     );
