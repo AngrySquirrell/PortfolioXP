@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Badge, Group, Stack, Text } from '@mantine/core';
 import { PERSONAL_PROJECTS, type ProjectItem } from '../../config/projectsConfig';
+import { useClippyEmit } from '../../context/ClippyContext';
 import { FolderIcon, ProjectFileIcon } from '../icons/XpIcons';
 import styles from './ProjectsFolderApp.module.scss';
 
@@ -19,6 +20,8 @@ export function ProjectsFolderApp() {
   );
   const [openedProjectId, setOpenedProjectId] = useState<string | null>(null);
 
+  const emitClippyAction = useClippyEmit();
+
   const selectedProject =
     PERSONAL_PROJECTS.find((p) => p.id === selectedId) ?? null;
   const openedProject =
@@ -31,6 +34,18 @@ export function ProjectsFolderApp() {
   const openProject = (id: string) => {
     setSelectedId(id);
     setOpenedProjectId(id);
+    const project = PERSONAL_PROJECTS.find((p) => p.id === id);
+    if (project) {
+      emitClippyAction({
+        type: 'projets:inspect',
+        payload: {
+          project: project.title,
+          summary: project.summary,
+          stack: project.stack.join(', '),
+        },
+        signature: `projets:inspect:${id}`,
+      });
+    }
   };
 
   const goParent = () => {

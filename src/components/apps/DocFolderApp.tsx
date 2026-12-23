@@ -4,6 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { DOC_FILES, type DocFileEntry } from 'virtual:doc-manifest';
 import { FolderIcon, WordDocIcon } from '../icons/XpIcons';
+import { useClippyEmit } from '../../context/ClippyContext';
 import styles from './DocFolderApp.module.scss';
 
 type ViewMode = 'icons' | 'details';
@@ -33,6 +34,8 @@ export function DocFolderApp() {
   const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [errorMessage, setErrorMessage] = useState<string>('');
   const [reloadNonce, setReloadNonce] = useState<number>(0);
+
+  const emitClippyAction = useClippyEmit();
 
   const selectedDoc: DocFileEntry | null =
     DOC_FILES.find((d) => d.id === selectedId) ?? null;
@@ -89,6 +92,11 @@ export function DocFolderApp() {
   const openDocument = (id: string) => {
     setSelectedId(id);
     setOpenedId(id);
+    emitClippyAction({
+      type: 'doc:open',
+      payload: { document: `${id}.doc` },
+      signature: `doc:open:${id}`,
+    });
   };
 
   const goParent = () => {

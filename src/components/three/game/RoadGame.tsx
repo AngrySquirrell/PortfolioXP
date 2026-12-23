@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { RoadScene, type DriveInput } from './RoadScene';
+import { MAX_SPEED_KMH } from './gameLogic';
+import { RoadScene, type DriveInput, type RoadMilestoneEvent } from './RoadScene';
 import styles from './RoadGame.module.scss';
 
 const KEY_BINDINGS: Record<string, keyof DriveInput> = {
@@ -18,8 +19,12 @@ const KEY_BINDINGS: Record<string, keyof DriveInput> = {
 
 const EMPTY_INPUT: DriveInput = { left: false, right: false, accelerate: false, brake: false };
 
+export interface RoadGameProps {
+  onMilestone?: (event: RoadMilestoneEvent) => void;
+}
+
 /** Balade libre avec la 1000tipla sur une route infinie : la voiture, la route et la vitesse. */
-export default function RoadGame() {
+export default function RoadGame({ onMilestone }: RoadGameProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<DriveInput>({ ...EMPTY_INPUT });
   const [speedKmh, setSpeedKmh] = useState(0);
@@ -40,6 +45,8 @@ export default function RoadGame() {
     if (binding) inputRef.current[binding] = false;
   };
 
+  const speedIntensity = Math.min(1, Math.max(0, (speedKmh - 140) / (MAX_SPEED_KMH - 140)));
+
   return (
     <div
       ref={containerRef}
@@ -53,9 +60,15 @@ export default function RoadGame() {
       onPointerDown={() => containerRef.current?.focus()}
       aria-label="Conduite de la 1000tipla"
     >
-      <Canvas shadows dpr={[1, 1.75]} camera={{ position: [-8.2, 3.5, 0], fov: 52, near: 0.1, far: 600 }}>
-        <RoadScene inputRef={inputRef} onSpeed={setSpeedKmh} />
+      <Canvas shadows dpr={[1, 1.75]} camera={{ position: [-8.2, 3.5, 0], fov: 50, near: 0.1, far: 600 }}>
+        <RoadScene inputRef={inputRef} onSpeed={setSpeedKmh} onMilestone={onMilestone} />
       </Canvas>
+
+      <div
+        className={styles.speedLines}
+        aria-hidden="true"
+        style={{ '--speed-intensity': speedIntensity.toFixed(3) } as CSSProperties}
+      />
 
       <div className={styles.speedometer}>
         <span className={styles.speedValue}>{speedKmh}</span>

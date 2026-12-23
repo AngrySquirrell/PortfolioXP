@@ -1,4 +1,6 @@
-import { Component, lazy, Suspense, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useCallback, useState, type ReactNode } from 'react';
+import { useClippyEmit } from '../../context/ClippyContext';
+import type { RoadMilestoneEvent } from '../three/game/RoadScene';
 // import { ExecutableIcon } from '../icons/XpIcons'; // utilisé par le bandeau commenté ci-dessous
 import styles from './KeepPushingApp.module.scss';
 
@@ -42,6 +44,18 @@ export function KeepPushingApp() {
   const [tab] = useState<Tab>('game');
   const [autoRotate, setAutoRotate] = useState(true);
   const [wheelsSpinning, setWheelsSpinning] = useState(false);
+  const emitClippyAction = useClippyEmit();
+
+  const handleMilestone = useCallback(
+    ({ kind, speedKmh }: RoadMilestoneEvent) => {
+      emitClippyAction({
+        type: 'keep-pushing:milestone',
+        payload: { kind, speedKmh },
+        signature: kind === 'speed' ? `milestone:speed:${speedKmh}` : 'milestone:offroad',
+      });
+    },
+    [emitClippyAction],
+  );
 
   return (
     <div className={styles.container}>
@@ -78,7 +92,7 @@ export function KeepPushingApp() {
           <ViewerErrorBoundary>
             <Suspense fallback={<ViewerMessage text="Chargement de la 1000tipla…" />}>
               {tab === 'game' ? (
-                <RoadGame />
+                <RoadGame onMilestone={handleMilestone} />
               ) : (
                 <CarViewer autoRotate={autoRotate} wheelSpeed={wheelsSpinning ? 14 : 0} />
               )}

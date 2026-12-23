@@ -15,6 +15,8 @@ const GEO = {
   pole: new THREE.CylinderGeometry(0.07, 0.09, 5.5, 6),
   arm: new THREE.BoxGeometry(0.08, 0.08, 1.6),
   lamp: new THREE.BoxGeometry(0.5, 0.12, 0.28),
+  guidePost: new THREE.BoxGeometry(0.11, 0.72, 0.11),
+  reflector: new THREE.BoxGeometry(0.12, 0.14, 0.12),
 };
 
 const MAT = {
@@ -23,6 +25,8 @@ const MAT = {
   bush: new THREE.MeshStandardMaterial({ color: '#4ea33b', roughness: 0.85, flatShading: true }),
   metal: new THREE.MeshStandardMaterial({ color: '#9aa3ad', roughness: 0.4, metalness: 0.7 }),
   lamp: new THREE.MeshStandardMaterial({ color: '#fff7d6', emissive: '#ffe9a8', emissiveIntensity: 0.6 }),
+  guidePost: new THREE.MeshStandardMaterial({ color: '#f2f4f7', roughness: 0.6 }),
+  reflector: new THREE.MeshStandardMaterial({ color: '#ff4b2b', emissive: '#ff3b1f', emissiveIntensity: 0.4 }),
 };
 
 // ---- Textures dessinées dans un canvas ----
@@ -35,6 +39,28 @@ function makeCanvasTexture(width: number, height: number, draw: (ctx: CanvasRend
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
+  return texture;
+}
+
+/** Texture d'herbe subtile et répétable pour percevoir le défilement latéral de la prairie. */
+export function createGrassTexture() {
+  const texture = makeCanvasTexture(256, 256, (ctx) => {
+    ctx.fillStyle = '#5aa83c';
+    ctx.fillRect(0, 0, 256, 256);
+
+    const rng = createRng(404);
+    for (let i = 0; i < 650; i += 1) {
+      const x = rng() * 256;
+      const y = rng() * 256;
+      const len = 8 + rng() * 18;
+      const shade = rng();
+      ctx.fillStyle = shade < 0.5 ? 'rgba(72, 145, 44, 0.35)' : 'rgba(116, 198, 72, 0.28)';
+      ctx.fillRect(x, y, len, 3);
+    }
+  });
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(35, 35);
   return texture;
 }
 
@@ -102,6 +128,16 @@ function Lamppost({ x, side }: { x: number; side: 1 | -1 }) {
   );
 }
 
+function GuidePost({ x, side }: { x: number; side: 1 | -1 }) {
+  const z = side * (ROAD_HALF_WIDTH + 1.25);
+  return (
+    <group position={[x, 0, z]}>
+      <mesh geometry={GEO.guidePost} material={MAT.guidePost} position={[0, 0.36, 0]} />
+      <mesh geometry={GEO.reflector} material={MAT.reflector} position={[0, 0.56, 0]} />
+    </group>
+  );
+}
+
 /**
  * Un tronçon de route de SEGMENT_LENGTH mètres. Son décor est tiré
  * d'une graine dépendant de son index : la route est infinie et aléatoire.
@@ -135,6 +171,10 @@ export const RoadSegment = memo(function RoadSegment({ index }: { index: number 
         receiveShadow
       />
       <Lamppost x={SEGMENT_LENGTH / 2} side={index % 2 === 0 ? 1 : -1} />
+      <GuidePost x={6} side={1} />
+      <GuidePost x={6} side={-1} />
+      <GuidePost x={18} side={1} />
+      <GuidePost x={18} side={-1} />
       {trees.map((tree, i) => (
         <Tree key={i} {...tree} />
       ))}

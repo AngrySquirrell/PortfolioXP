@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { MantineProvider } from '@mantine/core';
 import { APP_CONFIG } from './config/appConfig';
 import { mantineXpTheme } from './theme/mantineXpTheme';
+import { ClippyProvider } from './context/ClippyContext';
 import { WindowManagerProvider } from './context/WindowManagerContext';
 import { LoginScreen } from './components/auth/LoginScreen';
 import { Desktop } from './components/desktop/Desktop';
@@ -49,7 +50,9 @@ export function App() {
     <MantineProvider theme={mantineXpTheme} forceColorScheme="light">
       {phase === 'desktop' && (
         <WindowManagerProvider>
-          <Desktop onLogout={handleLogout} onShutdown={handleShutdown} />
+          <ClippyProvider>
+            <Desktop onLogout={handleLogout} onShutdown={handleShutdown} />
+          </ClippyProvider>
         </WindowManagerProvider>
       )}
       {phase === 'welcome' && (

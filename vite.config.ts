@@ -118,6 +118,14 @@ function docManifestPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [react(), docManifestPlugin()],
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://localhost:3001',
+        changeOrigin: true,
+      },
+    },
+  },
   css: {
     preprocessorOptions: {
       scss: {

@@ -1,5 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useClippyEmit } from '../../context/ClippyContext';
 import styles from './NotepadApp.module.scss';
+
+/** Nombre de modifications avant de considérer que le visiteur écrit vraiment. */
+const TYPING_THRESHOLD = 12;
 
 interface NotepadAppProps {
   filePath: string;
@@ -10,6 +14,8 @@ export function NotepadApp({ filePath, fileName }: NotepadAppProps) {
   const [content, setContent] = useState<string>('Chargement du fichier...');
   const [wordWrap, setWordWrap] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const emitClippyAction = useClippyEmit();
+  const editCountRef = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -38,6 +44,19 @@ export function NotepadApp({ filePath, fileName }: NotepadAppProps) {
       active = false;
     };
   }, [fileName, filePath]);
+
+  const handleChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
+    setContent(e.currentTarget.value);
+    editCountRef.current += 1;
+    if (editCountRef.current === TYPING_THRESHOLD) {
+      // Vie privée : on signale l'action, jamais le texte saisi.
+      emitClippyAction({
+        type: 'notepad:typing',
+        payload: { document: fileName },
+        signature: `notepad:typing:${fileName}`,
+      });
+    }
+  };
 
   const handleDownload = () => {
     const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
@@ -72,7 +91,7 @@ export function NotepadApp({ filePath, fileName }: NotepadAppProps) {
         <textarea
           className={`${styles.editor} ${wordWrap ? styles.wrap : styles.nowrap}`}
           value={content}
-          onChange={(e) => setContent(e.currentTarget.value)}
+          onChange={handleChange}
           aria-label={`Contenu de ${fileName}`}
           spellCheck={false}
         />

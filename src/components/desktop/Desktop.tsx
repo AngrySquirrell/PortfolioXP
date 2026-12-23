@@ -3,6 +3,7 @@ import {
   DESKTOP_SHORTCUTS,
   useWindowManager,
 } from '../../context/WindowManagerContext';
+import { useClippy, useClippyEmit } from '../../context/ClippyContext';
 import type { AppId, DesktopShortcut, ShortcutId } from '../../types/desktop';
 import { useDesktopIconPositions } from '../../hooks/useDesktopIconPositions';
 import { AppIcon } from '../icons/XpIcons';
@@ -13,6 +14,7 @@ import { KeepPushingApp } from '../apps/KeepPushingApp';
 import { ProjectsFolderApp } from '../apps/ProjectsFolderApp';
 import { DocFolderApp } from '../apps/DocFolderApp';
 import { XpWindow } from '../window/XpWindow';
+import { ClippyAssistant } from '../clippy/ClippyAssistant';
 import { Taskbar } from '../taskbar/Taskbar';
 import styles from './Desktop.module.scss';
 
@@ -27,6 +29,8 @@ const DRAG_THRESHOLD = 4;
 
 export function Desktop({ onLogout, onShutdown }: DesktopProps) {
   const { windows, openApp, minimizeWindow } = useWindowManager();
+  const { isVisible: isClippyVisible, showClippy, hideClippy } = useClippy();
+  const emitClippyAction = useClippyEmit();
   const [selectedId, setSelectedId] = useState<ShortcutId | null>(null);
   const [draggingId, setDraggingId] = useState<ShortcutId | null>(null);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
@@ -95,7 +99,7 @@ export function Desktop({ onLogout, onShutdown }: DesktopProps) {
     e.preventDefault();
     setContextMenu({
       x: Math.min(e.clientX, window.innerWidth - 190),
-      y: Math.min(e.clientY, window.innerHeight - 130),
+      y: Math.min(e.clientY, window.innerHeight - 190),
     });
   };
 
@@ -105,6 +109,7 @@ export function Desktop({ onLogout, onShutdown }: DesktopProps) {
         minimizeWindow(id);
       }
     });
+    emitClippyAction({ type: 'desktop:minimize_all' });
     setContextMenu(null);
   };
 
@@ -236,6 +241,17 @@ export function Desktop({ onLogout, onShutdown }: DesktopProps) {
           >
             Réorganiser les icônes
           </button>
+          <button
+            type="button"
+            className={styles.contextItem}
+            onClick={() => {
+              if (isClippyVisible) hideClippy();
+              else showClippy();
+              setContextMenu(null);
+            }}
+          >
+            {isClippyVisible ? 'Masquer Clippy' : 'Afficher Clippy'}
+          </button>
           <div className={styles.contextDivider} />
           <button
             type="button"
@@ -259,6 +275,8 @@ export function Desktop({ onLogout, onShutdown }: DesktopProps) {
           </button>
         </div>
       )}
+
+      <ClippyAssistant />
 
       <Taskbar onLogout={onLogout} onShutdown={onShutdown} />
     </div>

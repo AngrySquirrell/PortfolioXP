@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { APP_CONFIG } from '../../config/appConfig';
 import { playSound } from '../../audio/soundManager';
+import { useClippyEmit } from '../../context/ClippyContext';
 import { InternetExplorerIcon } from '../icons/XpIcons';
 import styles from './InternetExplorerApp.module.scss';
 
@@ -44,8 +45,18 @@ function getBlockedHostReason(url: string): 'google' | 'youtube' | 'other' | nul
   }
 }
 
+/** Vie privée : seul le nom du site est signalé à Clippy, ni l'URL complète ni la recherche. */
+function getSiteName(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return 'adresse invalide';
+  }
+}
+
 export function InternetExplorerApp() {
   const homeUrl = APP_CONFIG.internetExplorer.homeUrl;
+  const emitClippyAction = useClippyEmit();
   const [history, setHistory] = useState<string[]>([homeUrl]);
   const [historyIndex, setHistoryIndex] = useState<number>(0);
   const [addressInput, setAddressInput] = useState<string>(homeUrl);
@@ -65,6 +76,14 @@ export function InternetExplorerApp() {
     setHistoryIndex(nextHistory.length - 1);
     setAddressInput(normalized);
     setFavoritesOpen(false);
+    if (normalized !== homeUrl) {
+      const host = getSiteName(normalized);
+      emitClippyAction({
+        type: 'ie:navigate',
+        payload: { host },
+        signature: `ie:navigate:${host}`,
+      });
+    }
   };
 
   const handleGoBack = () => {
