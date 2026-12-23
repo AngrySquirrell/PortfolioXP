@@ -1,4 +1,5 @@
 @use '../../styles/xp-tokens.scss' as xp;
+@use '../../styles/animations.scss' as anim;
 
 .explorerRoot {
   display: flex;
@@ -155,6 +156,7 @@
 }
 
 .iconGrid {
+  @include anim.content-open;
   display: flex;
   flex-wrap: wrap;
   align-content: flex-start;
@@ -252,6 +254,7 @@
 }
 
 .projectDetail {
+  @include anim.content-open;
   max-width: 680px;
   user-select: text;
 }

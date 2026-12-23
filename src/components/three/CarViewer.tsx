@@ -16,6 +16,8 @@ export default function CarViewer({ autoRotate = true, wheelSpeed = 0 }: CarView
     <Canvas
       shadows
       dpr={[1, 2]}
+      // offsetSize : ignore le zoom d'ouverture de la fenêtre, qui fausserait la taille mesurée.
+      resize={{ offsetSize: true }}
       camera={{ position: [5.2, 2.4, 5.4], fov: 35 }}
       gl={{ antialias: true, preserveDrawingBuffer: true }}
     >

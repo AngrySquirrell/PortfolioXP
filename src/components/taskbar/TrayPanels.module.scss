@@ -1,6 +1,8 @@
 @use '../../styles/xp-tokens.scss' as xp;
+@use '../../styles/animations.scss' as anim;
 
 .panel {
+  @include anim.slide-up;
   position: fixed;
   bottom: 40px;
   z-index: xp.$z-start-menu;

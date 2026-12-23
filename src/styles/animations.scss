@@ -1,0 +1,60 @@
+// Animations d'ouverture de l'interface. Elles ne jouent qu'à l'apparition d'un élément.
+
+@keyframes xpWindowOpen {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+
+// L'élément monte depuis son bord inférieur ; `clip-path` l'empêche de recouvrir la barre des tâches.
+@keyframes xpSlideUp {
+  from {
+    transform: translateY(100%);
+    clip-path: inset(-20px -20px 100% -20px);
+  }
+
+  to {
+    transform: translateY(0);
+    clip-path: inset(-20px -20px 0 -20px);
+  }
+}
+
+@keyframes xpBalloonPop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}
+
+@keyframes xpContentOpen {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@mixin -play($animation) {
+  animation: $animation;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@mixin window-open {
+  @include -play(xpWindowOpen 0.2s cubic-bezier(0.2, 0.8, 0.3, 1));
+}
+
+@mixin slide-up($duration: 0.2s) {
+  @include -play(xpSlideUp $duration cubic-bezier(0.2, 0.8, 0.3, 1));
+}
+
+@mixin balloon-pop {
+  transform-origin: bottom right;
+  @include -play(xpBalloonPop 0.18s ease-out);
+}
+
+@mixin content-open {
+  @include -play(xpContentOpen 0.18s ease-out);
+}
