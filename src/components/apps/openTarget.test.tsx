@@ -4,6 +4,8 @@ import { MantineProvider } from '@mantine/core';
 import { ClippyProvider } from '../../context/ClippyContext';
 import { WindowManagerProvider, useWindowManager } from '../../context/WindowManagerContext';
 import { DocFolderApp } from './DocFolderApp';
+// Préchargé : le premier import à la demande peut dépasser le délai d'attente des tests.
+import './MarkdownDocument';
 import { ProjectsFolderApp } from './ProjectsFolderApp';
 
 function Harness() {

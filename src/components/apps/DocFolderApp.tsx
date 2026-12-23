@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Badge, Stack, Text } from '@mantine/core';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import { DOC_FILES, type DocFileEntry } from 'virtual:doc-manifest';
 import { FolderIcon, WordDocIcon } from '../icons/XpIcons';
 import { useClippyEmit } from '../../context/ClippyContext';
 import { useWindowManager } from '../../context/WindowManagerContext';
 import styles from './DocFolderApp.module.scss';
+
+const loadMarkdownDocument = () => import('./MarkdownDocument');
+const MarkdownDocument = lazy(loadMarkdownDocument);
 
 type ViewMode = 'icons' | 'details';
 
@@ -59,18 +60,20 @@ export function DocFolderApp() {
     const separator = openedDoc.fetchPath.includes('?') ? '&' : '?';
     const url = reloadNonce > 0 ? `${openedDoc.fetchPath}${separator}t=${reloadNonce}` : openedDoc.fetchPath;
 
-    fetch(url)
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(`HTTP ${res.status}`);
-        }
-        const contentType = res.headers?.get?.('content-type') ?? '';
-        if (contentType.toLowerCase().includes('text/html')) {
-          throw new Error('Fichier Markdown introuvable (réponse HTML reçue)');
-        }
-        return res.text();
-      })
-      .then((text) => {
+    const content = fetch(url).then((res) => {
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
+      const contentType = res.headers?.get?.('content-type') ?? '';
+      if (contentType.toLowerCase().includes('text/html')) {
+        throw new Error('Fichier Markdown introuvable (réponse HTML reçue)');
+      }
+      return res.text();
+    });
+
+    // Le module d'affichage est attendu ici pour que son échec soit signalé comme celui du fichier.
+    Promise.all([content, loadMarkdownDocument()])
+      .then(([text]) => {
         if (!active) return;
         setMarkdown(text);
         setStatus('ready');
@@ -276,18 +279,9 @@ export function DocFolderApp() {
                   aria-label={`Contenu en lecture seule de ${openedDoc.displayName}`}
                 >
                   <div className={styles.markdownBody}>
-                    <ReactMarkdown
-                      remarkPlugins={[remarkGfm]}
-                      components={{
-                        a: ({ href, children }) => (
-                          <a href={href} target="_blank" rel="noopener noreferrer">
-                            {children}
-                          </a>
-                        ),
-                      }}
-                    >
-                      {markdown}
-                    </ReactMarkdown>
+                    <Suspense fallback={null}>
+                      <MarkdownDocument markdown={markdown} />
+                    </Suspense>
                   </div>
                 </article>
               )}

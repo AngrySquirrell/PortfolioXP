@@ -126,6 +126,17 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        // Three.js dépasse 500 ko à lui seul : ses deux moitiés sont téléchargées en parallèle.
+        manualChunks(id) {
+          if (id.endsWith('/three/build/three.core.js')) return 'three-core';
+          if (id.endsWith('/three/build/three.module.js')) return 'three-webgl';
+        },
+      },
+    },
+  },
   css: {
     preprocessorOptions: {
       scss: {

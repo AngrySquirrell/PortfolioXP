@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import * as pdfjsLib from 'pdfjs-dist';
+import type { PDFDocumentLoadingTask, RenderTask } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import styles from './PdfViewerApp.module.scss';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+/** pdf.js est volumineux : il n'est téléchargé qu'à l'ouverture d'un PDF. */
+async function loadPdfjs() {
+  const { getDocument, GlobalWorkerOptions } = await import('pdfjs-dist/build/pdf.min.mjs');
+  GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+  return { getDocument };
+}
 
 interface PdfViewerAppProps {
   filePath: string;
@@ -24,21 +29,24 @@ export function PdfViewerApp({ filePath, fileName }: PdfViewerAppProps) {
     if (nativeMode) return;
 
     let cancelled = false;
-    let loadingTask: pdfjsLib.PDFDocumentLoadingTask | null = null;
-    let renderTask: pdfjsLib.RenderTask | null = null;
+    let loadingTask: PDFDocumentLoadingTask | null = null;
+    let renderTask: RenderTask | null = null;
 
     async function loadAndRender() {
       setStatus('loading');
       setErrorDetail('');
       try {
-        const res = await fetch(`${filePath}?t=${reloadKey}`);
+        const [{ getDocument }, res] = await Promise.all([
+          loadPdfjs(),
+          fetch(`${filePath}?t=${reloadKey}`),
+        ]);
         if (!res.ok) {
           throw new Error(`HTTP ${res.status}`);
         }
         const buffer = await res.arrayBuffer();
         if (cancelled) return;
 
-        loadingTask = pdfjsLib.getDocument({ data: new Uint8Array(buffer) });
+        loadingTask = getDocument({ data: new Uint8Array(buffer) });
         const pdf = await loadingTask.promise;
         if (cancelled) {
           await loadingTask.destroy();

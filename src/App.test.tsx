@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from './App';
+// Préchargé : le premier import à la demande peut dépasser le délai d'attente des tests.
+import './components/apps/MarkdownDocument';
 import { APP_CONFIG } from './config/appConfig';
 
 describe('Développeur WinXP Portfolio SPA', () => {
