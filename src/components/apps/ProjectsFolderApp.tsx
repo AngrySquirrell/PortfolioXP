@@ -209,7 +209,7 @@ export function ProjectsFolderApp() {
 
         <div className={styles.contentPane}>
           {openedProject ? (
-            <article className={styles.projectDetail}>
+            <article key={openedProject.id} className={styles.projectDetail}>
               <header className={styles.detailHeader}>
                 <ProjectFileIcon size={40} />
                 <div className={styles.detailTitleWrap}>

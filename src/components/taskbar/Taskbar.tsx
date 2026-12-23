@@ -120,6 +120,8 @@ export function Taskbar({ onLogout, onShutdown }: TaskbarProps) {
 
       {activeTrayItem && (
         <div
+          // Passer d'une icône à l'autre fait apparaître une nouvelle bulle.
+          key={activeTrayItem.id}
           className={styles.trayBalloon}
           onClick={(e) => e.stopPropagation()}
           role="status"

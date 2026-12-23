@@ -1,6 +1,8 @@
 @use '../../styles/xp-tokens.scss' as xp;
+@use '../../styles/animations.scss' as anim;
 
 .window {
+  @include anim.window-open;
   position: absolute;
   display: flex;
   flex-direction: column;

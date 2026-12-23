@@ -60,7 +60,13 @@ export default function RoadGame({ onMilestone }: RoadGameProps) {
       onPointerDown={() => containerRef.current?.focus()}
       aria-label="Conduite de la 1000tipla"
     >
-      <Canvas shadows dpr={[1, 1.75]} camera={{ position: [-8.2, 3.5, 0], fov: 50, near: 0.1, far: 600 }}>
+      <Canvas
+        shadows
+        dpr={[1, 1.75]}
+        camera={{ position: [-8.2, 3.5, 0], fov: 50, near: 0.1, far: 600 }}
+        // offsetSize : ignore le zoom d'ouverture de la fenêtre, qui fausserait la taille mesurée.
+        resize={{ offsetSize: true }}
+      >
         <RoadScene inputRef={inputRef} onSpeed={setSpeedKmh} onMilestone={onMilestone} />
       </Canvas>
 
