@@ -18,6 +18,7 @@ const GEMINI_MODEL = (process.env.GEMINI_MODEL || '').trim() || DEFAULT_MODEL;
 const PUBLIC_DIR = process.env.PUBLIC_DIR
   ? path.resolve(process.env.PUBLIC_DIR)
   : path.resolve(process.cwd(), 'public');
+const PROJECTS_FILE = path.resolve(process.cwd(), 'src/config/projectsConfig.ts');
 
 const MAX_BODY_BYTES = 24 * 1024;
 const REQUESTS_PER_MINUTE = 10;
@@ -66,6 +67,7 @@ export function createClippyServer({
   apiKey = GEMINI_API_KEY,
   model = GEMINI_MODEL,
   publicDir = PUBLIC_DIR,
+  projectsFile = PROJECTS_FILE,
   trustedHops = readNumberEnv('TRUSTED_PROXY_HOPS', 1),
   dailyLimit = readNumberEnv('CLIPPY_DAILY_LIMIT', 500),
   fetchImpl = fetch,
@@ -99,7 +101,7 @@ export function createClippyServer({
 
     const result = await requestClippyFromGemini(
       { payload, turns, userReply },
-      { apiKey, model, publicDir, fetchImpl },
+      { apiKey, model, publicDir, projectsFile, fetchImpl },
     );
 
     const nextTurns = userReply ? [...turns, { role: 'user', text: userReply }] : [];

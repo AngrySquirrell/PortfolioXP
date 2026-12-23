@@ -25,6 +25,23 @@ async function listSubdirFiles(dirPath) {
 }
 
 /**
+ * Charge les fiches du dossier `projets` directement depuis leur configuration TypeScript,
+ * lisible telle quelle par le modèle. Les lignes commentées sont ignorées.
+ */
+export async function loadProjectsContext(projectsFile) {
+  try {
+    const source = await fs.readFile(projectsFile, 'utf8');
+    const start = source.indexOf('PERSONAL_PROJECTS');
+    if (start === -1) throw new Error('PERSONAL_PROJECTS introuvable');
+    const projects = source.slice(start).replace(/^\s*\/\/.*$/gm, '').trim();
+    return `--- Fiches du dossier projets ---\n${projects.slice(0, MAX_TEXT_FILE_BYTES)}`;
+  } catch (err) {
+    console.error('[clippy-api] Projets ignorés :', err instanceof Error ? err.message : err);
+    return '';
+  }
+}
+
+/**
  * Charge les fichiers texte/Markdown de `public/files/` et `public/doc/`
  * avec mise en cache basée sur la date de modification et la taille.
  */

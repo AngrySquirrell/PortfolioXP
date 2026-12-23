@@ -54,7 +54,7 @@ const FALLBACK_BANK: Record<ClippyActionType, ClippyAiResponse[]> = {
     },
     {
       message:
-        'Bonjour ! Je suis Clippy. Double-cliquez sur une icône du bureau, ou cliquez sur moi si vous voulez une astuce.',
+        'Bonjour ! Double-cliquez sur une icône du bureau, ou cliquez sur moi si vous voulez une astuce.',
       animation: 'wave',
       sound: 'balloon',
       expectsReply: false,
@@ -65,7 +65,7 @@ const FALLBACK_BANK: Record<ClippyActionType, ClippyAiResponse[]> = {
   'app:open': [
     {
       message:
-        'Astuce de trombone : vous pouvez déplacer et redimensionner toutes les fenêtres XP, ou double-cliquer sur leur barre de titre pour les agrandir !',
+        'Vous pouvez déplacer et redimensionner toutes les fenêtres XP, ou double-cliquer sur leur barre de titre pour les agrandir !',
       animation: 'think',
       sound: 'balloon',
       expectsReply: false,
@@ -116,7 +116,7 @@ const FALLBACK_BANK: Record<ClippyActionType, ClippyAiResponse[]> = {
     },
     {
       message:
-        'Astuce de trombone : dans le dossier `projets`, vous pouvez basculer entre la vue Icônes et la vue Détails depuis la barre d’outils XP.',
+        'Dans le dossier `projets`, vous pouvez basculer entre la vue Icônes et la vue Détails depuis la barre d’outils XP.',
       animation: 'idle',
       sound: 'balloon',
       expectsReply: false,

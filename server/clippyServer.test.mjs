@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildGeminiRequestBody, describeVisit } from './clippyGemini.mjs';
+import path from 'node:path';
 import { createClippyServer } from './index.mjs';
+import { loadProjectsContext, loadPublicTextContext } from './publicContext.mjs';
 import { createRateLimiter, getClientIp } from './rateLimiter.mjs';
 import { createReplyTokens } from './replyToken.mjs';
 
@@ -32,6 +34,7 @@ describe('API Clippy', () => {
       apiKey: 'test-key',
       model: 'test-model',
       publicDir: null,
+      projectsFile: null,
       fetchImpl: geminiFetch,
       dailyLimit: 100,
       trustedHops: 1,
@@ -134,6 +137,17 @@ describe('contexte transmis à Gemini', () => {
     expect(text).toContain('motivation.txt');
     expect(text).not.toContain('mon secret');
     expect(text).not.toContain('inconnu');
+  });
+
+  it('charge les fiches projets et les fichiers publics', async () => {
+    const root = process.cwd();
+    const projects = await loadProjectsContext(path.join(root, 'src/config/projectsConfig.ts'));
+    expect(projects).toContain('Portfolio Windows XP');
+    expect(projects).not.toMatch(/^\s*\/\//m);
+
+    const files = await loadPublicTextContext(path.join(root, 'public'));
+    expect(files).toContain('public/files/motivation.txt');
+    expect(files).toMatch(/public\/doc\/.+\.md/);
   });
 
   it('termine toujours la conversation par un tour utilisateur', () => {

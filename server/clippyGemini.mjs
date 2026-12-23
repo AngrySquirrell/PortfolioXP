@@ -4,7 +4,7 @@ import {
   CLIPPY_SOUNDS,
   CLIPPY_SYSTEM_PROMPT,
 } from './clippyPrompt.mjs';
-import { getPublicPdfParts, loadPublicTextContext } from './publicContext.mjs';
+import { getPublicPdfParts, loadProjectsContext, loadPublicTextContext } from './publicContext.mjs';
 
 export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -137,7 +137,7 @@ export function describeVisit(payload) {
  */
 export function buildGeminiRequestBody({ payload, turns = [], userReply = '', publicText, pdfParts }) {
   const systemText = publicText
-    ? `${CLIPPY_SYSTEM_PROMPT}\n\n## Contenus des fichiers publics du portfolio\n${publicText}`
+    ? `${CLIPPY_SYSTEM_PROMPT}\n\n## Contenus réels du portfolio\n${publicText}`
     : CLIPPY_SYSTEM_PROMPT;
 
   const contents = [
@@ -190,14 +190,14 @@ async function loadPdfPartsQuickly(publicDir, apiKey, fetchImpl) {
  */
 export async function requestClippyFromGemini(
   { payload, turns, userReply },
-  { apiKey, model = DEFAULT_MODEL, publicDir, fetchImpl = fetch },
+  { apiKey, model = DEFAULT_MODEL, publicDir, projectsFile, fetchImpl = fetch },
 ) {
-  const [publicText, pdfParts] = publicDir
-    ? await Promise.all([
-        loadPublicTextContext(publicDir),
-        loadPdfPartsQuickly(publicDir, apiKey, fetchImpl),
-      ])
-    : ['', []];
+  const [filesText, projectsText, pdfParts] = await Promise.all([
+    publicDir ? loadPublicTextContext(publicDir) : '',
+    projectsFile ? loadProjectsContext(projectsFile) : '',
+    publicDir ? loadPdfPartsQuickly(publicDir, apiKey, fetchImpl) : [],
+  ]);
+  const publicText = [projectsText, filesText].filter(Boolean).join('\n\n');
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model,
