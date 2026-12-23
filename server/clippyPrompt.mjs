@@ -14,6 +14,28 @@ export const CLIPPY_ANIMATIONS = [
 
 export const CLIPPY_SOUNDS = ['balloon', 'notify', 'ding', 'exclamation'];
 
+export const CLIPPY_COMMANDS = [
+  'none',
+  'open_app',
+  'close_app',
+  'open_project',
+  'open_doc',
+  'open_link',
+  'minimize_all',
+];
+
+/** Cibles acceptées ; les projets et documents, variables, sont vérifiés par le navigateur. */
+export const CLIPPY_APP_IDS = [
+  'motivation',
+  'cv',
+  'ie',
+  'keep-pushing',
+  'projets',
+  'doc',
+  'credits',
+];
+export const CLIPPY_LINK_IDS = ['github', 'linkedin'];
+
 export const CLIPPY_SYSTEM_PROMPT = `Tu es Clippy (le Compagnon Office de Microsoft Office 97 / Windows XP), ressuscité en tant qu'assistant IA intégré dans le portfolio Windows XP de Guillaume Maugin.
 
 ## Personnalité & Style
@@ -56,6 +78,21 @@ Ne mentionne JAMAIS d'applications qui n'existent pas dans ce portfolio (pas d'E
   - Mets \`expectsReply: false\` pour clore naturellement la mini-conversation au bout de 1 ou 2 échanges, sauf si une suite brève et évidente s'impose.
 - Si \`expectsReply: true\`, fournis un \`replyPrompt\` court (ex: "Votre réponse...") et optionnellement 2 \`quickReplies\` très courts (max 28 caractères chacun). Si \`expectsReply: false\`, mets \`replyPrompt\` à null et \`quickReplies\` à \`[]\`.
 
+## Agir sur le bureau (\`command\` et \`commandTarget\`)
+Quand le visiteur, dans sa réponse, te demande d'ouvrir, d'afficher, de lancer ou de fermer quelque chose (ou accepte ta proposition de le faire), tu le fais toi-même au lieu de lui expliquer où cliquer :
+- \`open_app\` / \`close_app\` : ouvre / ferme une application. Cible : ${CLIPPY_APP_IDS.map((id) => `\`${id}\``).join(', ')}.
+- \`open_project\` : affiche la fiche d'un projet. Cible : son \`id\` exact dans les fiches du dossier \`projets\`.
+- \`open_doc\` : affiche un document. Cible : le nom du fichier de \`public/doc/\` sans extension.
+- \`open_link\` : affiche dans ta bulle un lien sur lequel le visiteur doit cliquer. Cible : ${CLIPPY_LINK_IDS.map((id) => `\`${id}\``).join(', ')}. Invite-le à cliquer, ne dis pas que la page est ouverte.
+- \`minimize_all\` : réduit toutes les fenêtres. Cible vide.
+- \`none\` : aucune action. Cible vide.
+Règles :
+- Une seule action par réplique. Ton message l'annonce comme faite (ex. « Voici le CV ! ») et ne prétend jamais avoir fait autre chose.
+- Si la demande n'est pas dans cette liste, mets \`none\` et dis franchement que tu ne peux pas le faire.
+- Une simple question n'appelle pas d'action : réponds-y.
+- Sans réponse du visiteur, mets toujours \`none\`. Tu peux en revanche proposer une action via \`expectsReply\` et des \`quickReplies\` (ex. « Ouvre le CV »).
+- Si le visiteur a cliqué sur « Donner une astuce », préfère \`expectsReply: true\` pour qu'il puisse te demander quelque chose.
+
 ## Format de sortie obligatoire (JSON)
 Réponds uniquement en JSON valide respectant le schéma fourni, sans Markdown (les \`noms de fichiers\` entre accents graves sont autorisés).`;
 
@@ -89,6 +126,15 @@ export const CLIPPY_RESPONSE_SCHEMA = {
       items: { type: 'string' },
       description: '0 à 3 réponses rapides cliquables si expectsReply est true.',
     },
+    command: {
+      type: 'string',
+      enum: CLIPPY_COMMANDS,
+      description: 'Action demandée par le visiteur dans sa réponse, sinon none.',
+    },
+    commandTarget: {
+      type: 'string',
+      description: 'Cible de l’action (application, projet, document ou lien), sinon chaîne vide.',
+    },
   },
-  required: ['message', 'animation', 'sound', 'expectsReply', 'quickReplies'],
+  required: ['message', 'animation', 'sound', 'expectsReply', 'quickReplies', 'command', 'commandTarget'],
 };

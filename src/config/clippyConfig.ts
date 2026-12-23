@@ -193,7 +193,7 @@ const FALLBACK_BANK: Record<ClippyActionType, ClippyAiResponse[]> = {
       sound: 'balloon',
       expectsReply: true,
       replyPrompt: 'Une préférence ?',
-      quickReplies: ['Où est le CV ?', 'Parle-moi du jeu 3D'],
+      quickReplies: ['Ouvre le CV', 'Lance le jeu 3D'],
     },
   ],
 };
@@ -210,7 +210,8 @@ export function getFallbackClippyResponse(
     if (normalized.includes('cv') || normalized.includes('parcours')) {
       return {
         message:
-          'Double-cliquez sur `curriculum_vitae.pdf` sur le bureau (ou via Démarrer → Mon Curriculum Vitae). Vous pourrez même zoomer et changer de vue !',
+          'Voici `curriculum_vitae.pdf` ! Vous pouvez zoomer, changer de vue, et le retrouver à tout moment sur le bureau.',
+        command: { type: 'open_app', target: 'cv' },
         animation: 'celebrate',
         sound: 'ding',
         expectsReply: false,
@@ -221,7 +222,8 @@ export function getFallbackClippyResponse(
     if (normalized.includes('jeu') || normalized.includes('1000tipla') || normalized.includes('3d')) {
       return {
         message:
-          'Lancez `keep-pushing.exe` et gardez le pied au plancher avec ↑ : 0 à 100 km/h en 3,6 s et jusqu’à 292,6 km/h sur la route infinie !',
+          '`keep-pushing.exe` démarre ! Gardez le pied au plancher avec ↑ : 0 à 100 km/h en 3,6 s et jusqu’à 292,6 km/h sur la route infinie !',
+        command: { type: 'open_app', target: 'keep-pushing' },
         animation: 'celebrate',
         sound: 'ding',
         expectsReply: false,
@@ -232,7 +234,8 @@ export function getFallbackClippyResponse(
     if (normalized.includes('projet') || normalized.includes('stack') || normalized.includes('résume')) {
       return {
         message:
-          'Ce portfolio tourne sous React 19, TypeScript, Mantine 7, SCSS Modules et Three.js/R3F. Ouvrez `projets` et `doc` pour tous les détails !',
+          'Ce portfolio tourne sous React 19, TypeScript, Mantine 7, SCSS Modules et Three.js/R3F. Les détails sont dans `projets` et `doc` !',
+        command: normalized.includes('projet') ? { type: 'open_app', target: 'projets' } : null,
         animation: 'write',
         sound: 'notify',
         expectsReply: false,

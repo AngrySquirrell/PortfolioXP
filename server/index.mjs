@@ -125,6 +125,9 @@ export function createClippyServer({
       throw err;
     }
 
+    // Clippy n'agit que si le visiteur vient de le lui demander.
+    if (!userReply) result.command = null;
+
     const nextTurns = userReply ? [...turns, { role: 'user', text: userReply }] : [];
     const repliesCount = nextTurns.filter((turn) => turn.role === 'user').length;
     if (!result.expectsReply || repliesCount >= MAX_REPLIES_PER_EXCHANGE) {

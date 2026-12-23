@@ -88,6 +88,28 @@ describe('API Clippy', () => {
     expect(sent.contents.map((turn) => turn.role)).toEqual(['user', 'model', 'user', 'model', 'user']);
   });
 
+  it('ne transmet une commande que sur demande du visiteur et si sa cible existe', async () => {
+    const withCommand = (command, commandTarget) =>
+      geminiFetch.mockImplementation(async () =>
+        geminiReply({ ...QUESTION, command, commandTarget }),
+      );
+    const ask = async () => {
+      const { body } = await post(ACTION);
+      expect(body.command).toBeNull();
+      const reply = { ...ACTION, userReply: 'Ouvre', replyToken: body.replyToken };
+      return (await post(reply)).body.command;
+    };
+    await start();
+    withCommand('open_app', 'cv');
+    expect(await ask()).toEqual({ type: 'open_app', target: 'cv' });
+    withCommand('open_app', 'excel');
+    expect(await ask()).toBeNull();
+    withCommand('open_link', 'https://exemple.test');
+    expect(await ask()).toBeNull();
+    withCommand('formater_c', '');
+    expect(await ask()).toBeNull();
+  });
+
   it('limite chaque visiteur même si X-Forwarded-For est falsifié', async () => {
     await start();
     const statuses = [];

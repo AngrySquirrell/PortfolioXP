@@ -28,7 +28,7 @@ const SHORTCUT_IDS = DESKTOP_SHORTCUTS.map((item) => item.id);
 const DRAG_THRESHOLD = 4;
 
 export function Desktop({ onLogout, onShutdown }: DesktopProps) {
-  const { windows, openApp, minimizeWindow } = useWindowManager();
+  const { windows, openApp, minimizeAll } = useWindowManager();
   const { isVisible: isClippyVisible, showClippy, hideClippy } = useClippy();
   const emitClippyAction = useClippyEmit();
   const [selectedId, setSelectedId] = useState<ShortcutId | null>(null);
@@ -104,11 +104,7 @@ export function Desktop({ onLogout, onShutdown }: DesktopProps) {
   };
 
   const handleMinimizeAll = () => {
-    (Object.keys(windows) as AppId[]).forEach((id) => {
-      if (windows[id].isOpen && !windows[id].isMinimized) {
-        minimizeWindow(id);
-      }
-    });
+    minimizeAll();
     emitClippyAction({ type: 'desktop:minimize_all' });
     setContextMenu(null);
   };

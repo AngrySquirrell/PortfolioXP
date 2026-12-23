@@ -73,7 +73,7 @@ describe('Développeur WinXP Portfolio SPA', () => {
 
     // Ouvre le dossier `doc`, ouvre un .doc et vérifie le rendu Markdown en lecture seule
     fireEvent.doubleClick(screen.getByText('doc'));
-    const docEntries = await screen.findAllByText('bienvenue.doc');
+    const docEntries = await screen.findAllByText('AppyBonsai.doc');
     const docButton = docEntries.find((el) => el.closest('button'))!.closest('button')!;
     fireEvent.doubleClick(docButton);
     expect(await screen.findByRole('heading', { name: 'Document de test' })).toBeInTheDocument();

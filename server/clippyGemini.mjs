@@ -1,5 +1,8 @@
 import {
   CLIPPY_ANIMATIONS,
+  CLIPPY_APP_IDS,
+  CLIPPY_COMMANDS,
+  CLIPPY_LINK_IDS,
   CLIPPY_RESPONSE_SCHEMA,
   CLIPPY_SOUNDS,
   CLIPPY_SYSTEM_PROMPT,
@@ -53,6 +56,17 @@ function cleanText(value, maxLen) {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, maxLen) : '';
 }
 
+/** Ne retient qu'une commande connue, avec une cible plausible. */
+function sanitizeCommand(type, rawTarget) {
+  if (type === 'none' || !CLIPPY_COMMANDS.includes(type)) return null;
+  if (type === 'minimize_all') return { type, target: '' };
+  const target = cleanText(rawTarget, 60);
+  if (!target) return null;
+  if ((type === 'open_app' || type === 'close_app') && !CLIPPY_APP_IDS.includes(target)) return null;
+  if (type === 'open_link' && !CLIPPY_LINK_IDS.includes(target)) return null;
+  return { type, target };
+}
+
 /**
  * Assainit la réponse JSON retournée par Gemini pour respecter strictement le contrat UI.
  */
@@ -80,7 +94,9 @@ export function sanitizeClippyResponse(raw) {
           .slice(0, 3)
       : [];
 
-  return { message, animation, sound, expectsReply, replyPrompt, quickReplies };
+  const command = sanitizeCommand(obj.command, obj.commandTarget);
+
+  return { message, animation, sound, expectsReply, replyPrompt, quickReplies, command };
 }
 
 function describeAction(action) {

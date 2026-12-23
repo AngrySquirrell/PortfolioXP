@@ -36,6 +36,21 @@ export interface ClippyJournalEntry extends Omit<ClippyAction, 'signature'> {
   secondsAgo: number;
 }
 
+export type ClippyCommandType =
+  | 'open_app'
+  | 'close_app'
+  | 'open_project'
+  | 'open_doc'
+  | 'open_link'
+  | 'minimize_all';
+
+/** Action que Clippy effectue sur le bureau à la demande du visiteur. */
+export interface ClippyCommand {
+  type: ClippyCommandType;
+  /** Application, projet, document ou lien visé ; vide pour `minimize_all`. */
+  target: string;
+}
+
 export interface ClippyAiResponse {
   message: string;
   animation: ClippyAnimation;
@@ -45,6 +60,7 @@ export interface ClippyAiResponse {
   quickReplies: string[];
   /** Invitation signée par le serveur, exigée pour lui transmettre une réponse du visiteur. */
   replyToken?: string | null;
+  command?: ClippyCommand | null;
 }
 
 export interface ClippyBubbleData extends ClippyAiResponse {
