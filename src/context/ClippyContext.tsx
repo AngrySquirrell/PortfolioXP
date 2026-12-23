@@ -9,14 +9,18 @@ import {
   type ReactNode,
 } from 'react';
 import { playSound } from '../audio/soundManager';
-import { CLIPPY_ACTION_RULES, CLIPPY_RATE_LIMIT } from '../config/clippyConfig';
+import {
+  CLIPPY_ACTION_RULES,
+  CLIPPY_JOURNAL_SIZE,
+  CLIPPY_RATE_LIMIT,
+  CLIPPY_VISIBILITY_KEY,
+} from '../config/clippyConfig';
 import { fetchClippyReaction } from '../services/clippyClient';
 import type {
   ClippyAction,
   ClippyAnimation,
   ClippyBubbleData,
-  ClippyConversationTurn,
-  ClippyRuntimeContext,
+  ClippyRequestPayload,
 } from '../types/clippy';
 import type { AppId } from '../types/desktop';
 import { useWindowManager } from './WindowManagerContext';
@@ -71,15 +75,31 @@ export function shouldTriggerClippy(
   return randomFn() <= probability;
 }
 
+function loadVisibility(): boolean {
+  try {
+    return localStorage.getItem(CLIPPY_VISIBILITY_KEY) !== 'hidden';
+  } catch {
+    return true;
+  }
+}
+
+function saveVisibility(visible: boolean): void {
+  try {
+    localStorage.setItem(CLIPPY_VISIBILITY_KEY, visible ? 'visible' : 'hidden');
+  } catch {
+    // Stockage indisponible : la préférence ne vaut que pour cette session.
+  }
+}
+
+type EmitClippyAction = (action: ClippyAction) => void;
+
 interface ClippyContextValue {
   isVisible: boolean;
   isLoading: boolean;
-  isSnoozed: boolean;
   animation: ClippyAnimation;
   currentBubble: ClippyBubbleData | null;
-  emitAction: (action: ClippyAction, extraContext?: Partial<ClippyRuntimeContext>) => void;
-  submitUserReply: (text: string) => Promise<void>;
-  requestManualTip: () => Promise<void>;
+  submitUserReply: (text: string) => void;
+  requestManualTip: () => void;
   dismissBubble: (snooze?: boolean) => void;
   hideClippy: () => void;
   showClippy: () => void;
@@ -87,52 +107,39 @@ interface ClippyContextValue {
 }
 
 const ClippyContext = createContext<ClippyContextValue | null>(null);
+/** Séparé du contexte principal : émettre une action ne doit pas re-rendre les applications. */
+const ClippyEmitContext = createContext<EmitClippyAction | null>(null);
 
 export function ClippyProvider({ children }: { children: ReactNode }) {
   const { windows, activeWindowId } = useWindowManager();
-  const [isVisible, setIsVisible] = useState(true);
+  const [isVisible, setIsVisible] = useState(loadVisibility);
   const [isLoading, setIsLoading] = useState(false);
-  const [snoozeUntil, setSnoozeUntil] = useState(0);
   const [animation, setAnimation] = useState<ClippyAnimation>('idle');
   const [currentBubble, setCurrentBubble] = useState<ClippyBubbleData | null>(null);
 
-  const lastAutoReactionAtRef = useRef(0);
-  const autoReactionsCountRef = useRef(0);
-  const seenSignaturesRef = useRef<Set<string>>(new Set());
-  const prevOpenAppsRef = useRef<Set<AppId>>(new Set());
-  const lastActionRef = useRef<ClippyAction>({ type: 'desktop:ready' });
-  const conversationHistoryRef = useRef<ClippyConversationTurn[]>([]);
-  const animTimerRef = useRef<number | null>(null);
-  const activeContextRef = useRef<Partial<ClippyRuntimeContext>>({});
-
+  // Reflets synchrones de l'état, lus par les actions sans attendre le rendu suivant.
+  const gateRef = useRef<ClippyGateState>({
+    isVisible,
+    isLoading: false,
+    hasActiveBubble: false,
+    snoozeUntil: 0,
+    lastAutoReactionAt: 0,
+    autoReactionsCount: 0,
+    seenSignatures: new Set(),
+  });
   const windowsRef = useRef(windows);
   const activeWindowIdRef = useRef(activeWindowId);
   windowsRef.current = windows;
   activeWindowIdRef.current = activeWindowId;
 
-  const isLoadingRef = useRef(isLoading);
-  const isVisibleRef = useRef(isVisible);
-  const hasBubbleRef = useRef(false);
-  const snoozeUntilRef = useRef(snoozeUntil);
-  isLoadingRef.current = isLoading;
-  isVisibleRef.current = isVisible;
-  hasBubbleRef.current = currentBubble !== null;
-  snoozeUntilRef.current = snoozeUntil;
-
-  const buildRuntimeContext = useCallback(
-    (extra?: Partial<ClippyRuntimeContext>): ClippyRuntimeContext => {
-      const openApps = (Object.keys(windowsRef.current) as AppId[]).filter(
-        (id) => windowsRef.current[id].isOpen,
-      );
-      return {
-        openApps,
-        activeApp: activeWindowIdRef.current,
-        ...activeContextRef.current,
-        ...extra,
-      };
-    },
-    [],
-  );
+  const greetedRef = useRef(false);
+  const journalRef = useRef<Array<{ action: ClippyAction; at: number }>>([]);
+  const previousMessagesRef = useRef<string[]>([]);
+  const openedAtRef = useRef<Map<AppId, number>>(new Map());
+  const lastActionRef = useRef<ClippyAction>({ type: 'desktop:ready' });
+  const animTimerRef = useRef<number | null>(null);
+  /** Incrémenté pour ignorer une réponse arrivée après un masquage ou une fermeture. */
+  const requestIdRef = useRef(0);
 
   const triggerAnimation = useCallback((anim: ClippyAnimation, durationMs = 2800) => {
     if (animTimerRef.current !== null) {
@@ -148,8 +155,19 @@ export function ClippyProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const updateBubble = useCallback((bubble: ClippyBubbleData | null) => {
+    gateRef.current.hasActiveBubble = bubble !== null;
+    setCurrentBubble(bubble);
+  }, []);
+
+  const updateLoading = useCallback((loading: boolean) => {
+    gateRef.current.isLoading = loading;
+    setIsLoading(loading);
+  }, []);
+
   useEffect(() => {
     return () => {
+      requestIdRef.current += 1;
       if (animTimerRef.current !== null) {
         window.clearTimeout(animTimerRef.current);
       }
@@ -157,207 +175,180 @@ export function ClippyProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const presentReaction = useCallback(
-    (
+    async (
       action: ClippyAction,
-      options: {
-        extraContext?: Partial<ClippyRuntimeContext>;
-        userReply?: string;
-        manualRequest?: boolean;
-        isAutomatic?: boolean;
-      } = {},
+      options: Pick<ClippyRequestPayload, 'userReply' | 'replyToken' | 'manualRequest'> = {},
     ) => {
-      const { extraContext, userReply, manualRequest = false, isAutomatic = false } = options;
-
-      if (extraContext) {
-        activeContextRef.current = { ...activeContextRef.current, ...extraContext };
-      }
+      requestIdRef.current += 1;
+      const requestId = requestIdRef.current;
+      lastActionRef.current = action;
+      updateLoading(true);
+      triggerAnimation('think', 15_000);
 
       const now = Date.now();
-      if (isAutomatic) {
-        lastAutoReactionAtRef.current = now;
-        autoReactionsCountRef.current += 1;
-        seenSignaturesRef.current.add(action.signature ?? action.type);
-      }
-
-      lastActionRef.current = action;
-      setIsLoading(true);
-      triggerAnimation('think', 10_000);
-
-      const historySnapshot = [...conversationHistoryRef.current];
-
-      return fetchClippyReaction({
+      const response = await fetchClippyReaction({
+        ...options,
         action,
-        context: buildRuntimeContext(extraContext),
-        history: historySnapshot.length > 0 ? historySnapshot : undefined,
-        userReply,
-        manualRequest,
-      })
-        .then(({ response, source }) => {
-          setIsLoading(false);
-          const bubbleId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+        context: {
+          openApps: (Object.keys(windowsRef.current) as AppId[]).filter(
+            (id) => windowsRef.current[id].isOpen,
+          ),
+          activeApp: activeWindowIdRef.current,
+        },
+        journal: journalRef.current.map(({ action: { type, payload }, at }) => ({
+          type,
+          payload,
+          secondsAgo: Math.round((now - at) / 1000),
+        })),
+        previousMessages: previousMessagesRef.current,
+      });
 
-          if (userReply) {
-            conversationHistoryRef.current = [
-              ...historySnapshot,
-              { role: 'user', text: userReply },
-              { role: 'model', text: response.message },
-            ].slice(-6);
-          } else if (response.expectsReply) {
-            conversationHistoryRef.current = [{ role: 'model', text: response.message }];
-          } else {
-            conversationHistoryRef.current = [];
-          }
-
-          setCurrentBubble({
-            ...response,
-            id: bubbleId,
-            source,
-          });
-          triggerAnimation(response.animation, 3500);
-          playSound(response.sound);
-        })
-        .catch(() => {
-          setIsLoading(false);
-          setAnimation('idle');
-        });
+      if (requestId !== requestIdRef.current) return;
+      previousMessagesRef.current = [...previousMessagesRef.current, response.message].slice(-3);
+      updateLoading(false);
+      updateBubble({ ...response, id: `clippy-${requestId}` });
+      triggerAnimation(response.animation, 3500);
+      playSound(response.sound);
     },
-    [buildRuntimeContext, triggerAnimation],
+    [triggerAnimation, updateBubble, updateLoading],
   );
 
-  const emitAction = useCallback(
-    (action: ClippyAction, extraContext?: Partial<ClippyRuntimeContext>) => {
-      if (extraContext) {
-        activeContextRef.current = { ...activeContextRef.current, ...extraContext };
-      }
+  const emitAction = useCallback<EmitClippyAction>(
+    (action) => {
+      const now = Date.now();
+      const signature = action.signature ?? action.type;
 
-      const allowed = shouldTriggerClippy(
-        action,
-        {
-          isVisible: isVisibleRef.current,
-          isLoading: isLoadingRef.current,
-          hasActiveBubble: hasBubbleRef.current,
-          snoozeUntil: snoozeUntilRef.current,
-          lastAutoReactionAt: lastAutoReactionAtRef.current,
-          autoReactionsCount: autoReactionsCountRef.current,
-          seenSignatures: seenSignaturesRef.current,
-        },
-        Date.now(),
-      );
+      // Toute action est consignée ; le journal part au modèle quand Clippy prend la parole.
+      const last = journalRef.current[journalRef.current.length - 1];
+      const isRepeat = last && (last.action.signature ?? last.action.type) === signature;
+      journalRef.current = [
+        ...(isRepeat ? journalRef.current.slice(0, -1) : journalRef.current),
+        { action, at: now },
+      ].slice(-CLIPPY_JOURNAL_SIZE);
 
-      if (!allowed) return;
-      void presentReaction(action, { extraContext, isAutomatic: true });
+      // Clippy se présente toujours avant de commenter quoi que ce soit.
+      if (action.type === 'desktop:ready') greetedRef.current = true;
+      if (!greetedRef.current) return;
+
+      const gate = gateRef.current;
+      if (!shouldTriggerClippy(action, gate, now)) return;
+      gate.lastAutoReactionAt = now;
+      gate.autoReactionsCount += 1;
+      gate.seenSignatures.add(signature);
+      void presentReaction(action);
     },
     [presentReaction],
   );
 
   const submitUserReply = useCallback(
-    async (text: string) => {
-      const trimmed = text.trim();
-      if (!trimmed || !currentBubble?.expectsReply || isLoadingRef.current) {
-        return;
-      }
-      await presentReaction(lastActionRef.current, {
-        userReply: trimmed,
-        isAutomatic: false,
+    (text: string) => {
+      const userReply = text.trim();
+      if (!userReply || !currentBubble?.expectsReply || gateRef.current.isLoading) return;
+      void presentReaction(lastActionRef.current, {
+        userReply,
+        replyToken: currentBubble.replyToken,
       });
     },
-    [currentBubble?.expectsReply, presentReaction],
+    [currentBubble, presentReaction],
   );
 
-  const requestManualTip = useCallback(async () => {
-    if (isLoadingRef.current) return;
-    setIsVisible(true);
-    setSnoozeUntil(0);
-    conversationHistoryRef.current = [];
+  const requestManualTip = useCallback(() => {
+    if (gateRef.current.isLoading) return;
+    gateRef.current.snoozeUntil = 0;
+    updateBubble(null);
     const activeApp = activeWindowIdRef.current;
-    const action: ClippyAction = activeApp
-      ? {
-          type: 'app:open',
-          payload: { appId: activeApp, title: windowsRef.current[activeApp]?.title },
-          signature: `manual:${activeApp}`,
-        }
-      : { type: 'desktop:idle', signature: 'manual:desktop' };
-    await presentReaction(action, { manualRequest: true, isAutomatic: false });
-  }, [presentReaction]);
+    void presentReaction(
+      activeApp
+        ? {
+            type: 'app:open',
+            payload: { appId: activeApp, title: windowsRef.current[activeApp].title },
+          }
+        : { type: 'desktop:idle' },
+      { manualRequest: true },
+    );
+  }, [presentReaction, updateBubble]);
 
-  const dismissBubble = useCallback((snooze = false) => {
-    setCurrentBubble(null);
-    conversationHistoryRef.current = [];
-    setAnimation('idle');
-    if (snooze) {
-      setSnoozeUntil(Date.now() + CLIPPY_RATE_LIMIT.snoozeCooldownMs);
-    }
+  const dismissBubble = useCallback(
+    (snooze = false) => {
+      requestIdRef.current += 1;
+      updateLoading(false);
+      updateBubble(null);
+      triggerAnimation('idle');
+      if (snooze) {
+        gateRef.current.snoozeUntil = Date.now() + CLIPPY_RATE_LIMIT.snoozeCooldownMs;
+      }
+    },
+    [triggerAnimation, updateBubble, updateLoading],
+  );
+
+  const updateVisibility = useCallback((visible: boolean) => {
+    gateRef.current.isVisible = visible;
+    setIsVisible(visible);
+    saveVisibility(visible);
   }, []);
 
   const hideClippy = useCallback(() => {
-    setCurrentBubble(null);
-    conversationHistoryRef.current = [];
-    setIsVisible(false);
-  }, []);
+    dismissBubble();
+    updateVisibility(false);
+  }, [dismissBubble, updateVisibility]);
 
   const showClippy = useCallback(() => {
-    setIsVisible(true);
-    setSnoozeUntil(0);
+    gateRef.current.snoozeUntil = 0;
+    updateVisibility(true);
     triggerAnimation('wave', 2200);
-  }, [triggerAnimation]);
+  }, [triggerAnimation, updateVisibility]);
 
   // Observe les ouvertures / fermetures de fenêtres pour hooker Clippy sans couplage circulaire.
   useEffect(() => {
-    const currentOpen = new Set(
-      (Object.keys(windows) as AppId[]).filter((id) => windows[id].isOpen),
-    );
-    const prevOpen = prevOpenAppsRef.current;
-
-    for (const id of currentOpen) {
-      if (!prevOpen.has(id)) {
+    const openedAt = openedAtRef.current;
+    for (const id of Object.keys(windows) as AppId[]) {
+      const since = openedAt.get(id);
+      if (windows[id].isOpen && since === undefined) {
+        openedAt.set(id, Date.now());
         emitAction({
           type: 'app:open',
           payload: { appId: id, title: windows[id].title },
           signature: `app:open:${id}`,
         });
-      }
-    }
-
-    for (const id of prevOpen) {
-      if (!currentOpen.has(id)) {
+      } else if (!windows[id].isOpen && since !== undefined) {
+        openedAt.delete(id);
         emitAction({
           type: 'app:close',
-          payload: { appId: id },
+          payload: { appId: id, durationSeconds: Math.round((Date.now() - since) / 1000) },
           signature: `app:close:${id}`,
         });
       }
     }
-
-    prevOpenAppsRef.current = currentOpen;
   }, [emitAction, windows]);
 
   // Accueil initial différé sur le bureau.
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      emitAction({ type: 'desktop:ready', signature: 'desktop:ready' });
+      emitAction({ type: 'desktop:ready' });
     }, CLIPPY_RATE_LIMIT.initialGreetingDelayMs);
     return () => window.clearTimeout(timer);
   }, [emitAction]);
 
   // Détection d'inactivité douce sur le bureau.
   useEffect(() => {
-    let idleTimer: number | null = null;
+    const events = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
+    let idleTimer: number;
 
     const resetIdle = () => {
-      if (idleTimer !== null) window.clearTimeout(idleTimer);
+      window.clearTimeout(idleTimer);
       idleTimer = window.setTimeout(() => {
-        emitAction({ type: 'desktop:idle', signature: 'desktop:idle' });
+        // Onglet en arrière-plan : personne ne lirait la bulle.
+        if (document.visibilityState === 'visible') {
+          emitAction({ type: 'desktop:idle' });
+        }
       }, CLIPPY_RATE_LIMIT.idleThresholdMs);
     };
 
     resetIdle();
-    window.addEventListener('pointerdown', resetIdle, { passive: true });
-    window.addEventListener('keydown', resetIdle, { passive: true });
-
+    events.forEach((name) => window.addEventListener(name, resetIdle, { passive: true }));
     return () => {
-      if (idleTimer !== null) window.clearTimeout(idleTimer);
-      window.removeEventListener('pointerdown', resetIdle);
-      window.removeEventListener('keydown', resetIdle);
+      window.clearTimeout(idleTimer);
+      events.forEach((name) => window.removeEventListener(name, resetIdle));
     };
   }, [emitAction]);
 
@@ -365,10 +356,8 @@ export function ClippyProvider({ children }: { children: ReactNode }) {
     () => ({
       isVisible,
       isLoading,
-      isSnoozed: Date.now() < snoozeUntil,
       animation,
       currentBubble,
-      emitAction,
       submitUserReply,
       requestManualTip,
       dismissBubble,
@@ -380,19 +369,21 @@ export function ClippyProvider({ children }: { children: ReactNode }) {
       animation,
       currentBubble,
       dismissBubble,
-      emitAction,
       hideClippy,
       isLoading,
       isVisible,
       requestManualTip,
       showClippy,
-      snoozeUntil,
       submitUserReply,
       triggerAnimation,
     ],
   );
 
-  return <ClippyContext.Provider value={value}>{children}</ClippyContext.Provider>;
+  return (
+    <ClippyEmitContext.Provider value={emitAction}>
+      <ClippyContext.Provider value={value}>{children}</ClippyContext.Provider>
+    </ClippyEmitContext.Provider>
+  );
 }
 
 export function useClippy(): ClippyContextValue {
@@ -403,6 +394,11 @@ export function useClippy(): ClippyContextValue {
   return ctx;
 }
 
-export function useClippyOptional(): ClippyContextValue | null {
-  return useContext(ClippyContext);
+/** Signale une action du visiteur à Clippy. Fonction stable, sans re-rendu du composant appelant. */
+export function useClippyEmit(): EmitClippyAction {
+  const emit = useContext(ClippyEmitContext);
+  if (!emit) {
+    throw new Error('useClippyEmit doit être utilisé dans ClippyProvider');
+  }
+  return emit;
 }

@@ -9,6 +9,8 @@ const FILE_URI_TTL_MS = 40 * 60 * 60 * 1000; // Les fichiers Gemini expirent au 
 
 const textCache = new Map();
 const geminiFileCache = new Map();
+const UPLOAD_TIMEOUT_MS = 30_000;
+let pendingPdfParts = null;
 
 async function listSubdirFiles(dirPath) {
   try {
@@ -80,6 +82,7 @@ async function uploadPdfToGeminiFilesApi(filePath, displayName, apiKey, fetchImp
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({ file: { display_name: displayName } }),
+    signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
   });
 
   if (!startRes.ok) {
@@ -99,6 +102,7 @@ async function uploadPdfToGeminiFilesApi(filePath, displayName, apiKey, fetchImp
       'X-Goog-Upload-Command': 'upload, finalize',
     },
     body: buffer,
+    signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
   });
 
   if (!uploadRes.ok) {
@@ -121,10 +125,17 @@ async function uploadPdfToGeminiFilesApi(filePath, displayName, apiKey, fetchImp
 
 /**
  * Prépare les fichiers PDF de `public/files/` (ex: curriculum_vitae.pdf)
- * via l'API Gemini Files avec cache mémoire 40 h.
+ * via l'API Gemini Files avec cache mémoire 40 h. Les appels simultanés partagent le même envoi.
  */
-export async function getPublicPdfParts(publicDir, apiKey, fetchImpl = fetch) {
-  if (!apiKey) return [];
+export function getPublicPdfParts(publicDir, apiKey, fetchImpl = fetch) {
+  if (!apiKey) return Promise.resolve([]);
+  pendingPdfParts ??= collectPdfParts(publicDir, apiKey, fetchImpl).finally(() => {
+    pendingPdfParts = null;
+  });
+  return pendingPdfParts;
+}
+
+async function collectPdfParts(publicDir, apiKey, fetchImpl) {
   const filesDir = path.join(publicDir, 'files');
   const files = await listSubdirFiles(filesDir);
   const parts = [];
@@ -158,15 +169,11 @@ export async function getPublicPdfParts(publicDir, apiKey, fetchImpl = fetch) {
         });
         parts.push(part);
       }
-    } catch {
+    } catch (err) {
       // En cas d'échec d'upload PDF, on continue avec le reste du contexte.
+      console.error('[clippy-api] PDF ignoré :', err instanceof Error ? err.message : err);
     }
   }
 
   return parts;
-}
-
-export function clearPublicContextCaches() {
-  textCache.clear();
-  geminiFileCache.clear();
 }

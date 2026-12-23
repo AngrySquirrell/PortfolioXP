@@ -1,41 +1,42 @@
 import http from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { requestClippyFromGemini } from './clippyGemini.mjs';
+import { DEFAULT_MODEL, MAX_USER_REPLY_LEN, requestClippyFromGemini } from './clippyGemini.mjs';
+import { getPublicPdfParts } from './publicContext.mjs';
+import { createRateLimiter, getClientIp } from './rateLimiter.mjs';
+import { createReplyTokens } from './replyToken.mjs';
 
-const PORT = Number(process.env.PORT || 3001);
+function readNumberEnv(name, fallback) {
+  const raw = (process.env[name] || '').trim();
+  const value = Number(raw);
+  return raw && Number.isFinite(value) && value >= 0 ? value : fallback;
+}
+
+const PORT = readNumberEnv('PORT', 3001);
 const GEMINI_API_KEY = (process.env.GEMINI_API_KEY || '').trim();
-const GEMINI_MODEL = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+const GEMINI_MODEL = (process.env.GEMINI_MODEL || '').trim() || DEFAULT_MODEL;
 const PUBLIC_DIR = process.env.PUBLIC_DIR
   ? path.resolve(process.env.PUBLIC_DIR)
   : path.resolve(process.cwd(), 'public');
 
 const MAX_BODY_BYTES = 24 * 1024;
-const RATE_WINDOW_MS = 60_000;
-const RATE_MAX_REQUESTS = 25;
-const ipHits = new Map();
-
-function isRateLimited(ip) {
-  const now = Date.now();
-  const entry = ipHits.get(ip);
-  if (!entry || now - entry.windowStart > RATE_WINDOW_MS) {
-    ipHits.set(ip, { windowStart: now, count: 1 });
-    return false;
-  }
-  if (entry.count >= RATE_MAX_REQUESTS) {
-    return true;
-  }
-  entry.count += 1;
-  return false;
-}
+const REQUESTS_PER_MINUTE = 10;
+/** Nombre de réponses du visiteur après lequel Clippy clôt l'échange. */
+const MAX_REPLIES_PER_EXCHANGE = 2;
 
 function sendJson(res, statusCode, body) {
-  const json = JSON.stringify(body);
   res.writeHead(statusCode, {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'no-store',
   });
-  res.end(json);
+  res.end(JSON.stringify(body));
+}
+
+function httpError(statusCode, message) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  err.expose = true;
+  return err;
 }
 
 function readJsonBody(req) {
@@ -44,23 +45,17 @@ function readJsonBody(req) {
     const chunks = [];
     req.on('data', (chunk) => {
       total += chunk.length;
-      if (total > MAX_BODY_BYTES) {
-        const err = new Error('Payload too large');
-        err.statusCode = 413;
-        reject(err);
-        req.destroy();
-        return;
-      }
-      chunks.push(chunk);
+      if (total <= MAX_BODY_BYTES) chunks.push(chunk);
     });
     req.on('end', () => {
+      if (total > MAX_BODY_BYTES) {
+        reject(httpError(413, 'Requête trop volumineuse.'));
+        return;
+      }
       try {
-        const raw = Buffer.concat(chunks).toString('utf8');
-        resolve(raw ? JSON.parse(raw) : {});
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
       } catch {
-        const err = new Error('Invalid JSON');
-        err.statusCode = 400;
-        reject(err);
+        reject(httpError(400, 'JSON invalide.'));
       }
     });
     req.on('error', reject);
@@ -71,53 +66,80 @@ export function createClippyServer({
   apiKey = GEMINI_API_KEY,
   model = GEMINI_MODEL,
   publicDir = PUBLIC_DIR,
+  trustedHops = readNumberEnv('TRUSTED_PROXY_HOPS', 1),
+  dailyLimit = readNumberEnv('CLIPPY_DAILY_LIMIT', 500),
+  fetchImpl = fetch,
 } = {}) {
+  const limiter = createRateLimiter({ perMinute: REQUESTS_PER_MINUTE, perDay: dailyLimit });
+  const replyTokens = createReplyTokens();
+
+  async function handleClippy(req) {
+    if (!limiter.allowVisitor(getClientIp(req, trustedHops))) {
+      throw httpError(429, 'Trop de requêtes vers Clippy, réessayez dans un instant.');
+    }
+    if (!apiKey) {
+      throw httpError(503, 'GEMINI_API_KEY non configurée sur le serveur.');
+    }
+    if (!String(req.headers['content-type'] || '').startsWith('application/json')) {
+      throw httpError(415, 'Contenu JSON attendu.');
+    }
+
+    const payload = await readJsonBody(req);
+    const userReply =
+      typeof payload?.userReply === 'string'
+        ? payload.userReply.trim().slice(0, MAX_USER_REPLY_LEN)
+        : '';
+    const turns = userReply ? replyTokens.redeem(payload.replyToken) : [];
+    if (!turns) {
+      throw httpError(403, "Clippy n'attend pas de réponse.");
+    }
+    if (!limiter.consumeDailyBudget()) {
+      throw httpError(429, 'Clippy a trop parlé pour aujourd’hui.');
+    }
+
+    const result = await requestClippyFromGemini(
+      { payload, turns, userReply },
+      { apiKey, model, publicDir, fetchImpl },
+    );
+
+    const nextTurns = userReply ? [...turns, { role: 'user', text: userReply }] : [];
+    const repliesCount = nextTurns.filter((turn) => turn.role === 'user').length;
+    if (!result.expectsReply || repliesCount >= MAX_REPLIES_PER_EXCHANGE) {
+      return {
+        ...result,
+        expectsReply: false,
+        replyPrompt: null,
+        quickReplies: [],
+        replyToken: null,
+      };
+    }
+    return {
+      ...result,
+      replyToken: replyTokens.issue([...nextTurns, { role: 'model', text: result.message }]),
+    };
+  }
+
   return http.createServer(async (req, res) => {
     const urlPath = (req.url || '/').split('?')[0];
 
     if (req.method === 'GET' && urlPath === '/api/health') {
-      sendJson(res, 200, {
-        ok: true,
-        configured: Boolean(apiKey),
-        model,
+      sendJson(res, 200, { ok: true, configured: Boolean(apiKey), model });
+      return;
+    }
+    if (req.method !== 'POST' || urlPath !== '/api/clippy') {
+      sendJson(res, 404, { error: 'Not found' });
+      return;
+    }
+
+    try {
+      sendJson(res, 200, await handleClippy(req));
+    } catch (err) {
+      // Le détail des pannes Gemini reste dans les logs du serveur.
+      if (!err?.expose) console.error('[clippy-api]', err instanceof Error ? err.message : err);
+      sendJson(res, Number(err?.statusCode) || 500, {
+        error: err?.expose ? err.message : 'Clippy est momentanément indisponible.',
       });
-      return;
     }
-
-    if (req.method === 'POST' && urlPath === '/api/clippy') {
-      const clientIp =
-        String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
-        req.socket.remoteAddress ||
-        'unknown';
-
-      if (isRateLimited(clientIp)) {
-        sendJson(res, 429, { error: 'Trop de requêtes vers Clippy, réessayez dans un instant.' });
-        return;
-      }
-
-      if (!apiKey) {
-        sendJson(res, 503, { error: 'GEMINI_API_KEY non configurée sur le serveur.' });
-        return;
-      }
-
-      try {
-        const payload = await readJsonBody(req);
-        const result = await requestClippyFromGemini(payload, {
-          apiKey,
-          model,
-          publicDir,
-        });
-        sendJson(res, 200, result);
-      } catch (err) {
-        const statusCode = Number(err?.statusCode) || 500;
-        sendJson(res, statusCode, {
-          error: err instanceof Error ? err.message : 'Erreur interne Clippy',
-        });
-      }
-      return;
-    }
-
-    sendJson(res, 404, { error: 'Not found' });
   });
 }
 
@@ -126,12 +148,13 @@ const isMainModule =
   pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
 
 if (isMainModule) {
-  const server = createClippyServer();
-  server.listen(PORT, '0.0.0.0', () => {
+  createClippyServer().listen(PORT, '0.0.0.0', () => {
     console.log(
       `[clippy-api] listening on :${PORT} (model=${GEMINI_MODEL}, configured=${Boolean(
         GEMINI_API_KEY,
       )})`,
     );
   });
+  // Envoie le CV à Gemini dès le démarrage pour ne pas ralentir la première réplique.
+  void getPublicPdfParts(PUBLIC_DIR, GEMINI_API_KEY);
 }

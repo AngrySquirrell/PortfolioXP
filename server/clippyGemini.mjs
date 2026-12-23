@@ -6,11 +6,46 @@ import {
 } from './clippyPrompt.mjs';
 import { getPublicPdfParts, loadPublicTextContext } from './publicContext.mjs';
 
-const DEFAULT_MODEL = 'gemini-2.5-flash';
-const REQUEST_TIMEOUT_MS = 10_000;
-const MAX_HISTORY_TURNS = 6;
-const MAX_USER_REPLY_LEN = 400;
+export const DEFAULT_MODEL = 'gemini-3.5-flash-lite';
+const REQUEST_TIMEOUT_MS = 8_000;
+/** Au-delà, on répond sans le CV plutôt que de faire attendre le visiteur. */
+const PDF_WAIT_MS = 2_500;
+export const MAX_USER_REPLY_LEN = 400;
 const MAX_MESSAGE_LEN = 380;
+const MAX_JOURNAL_ENTRIES = 20;
+const MAX_PREVIOUS_MESSAGES = 3;
+
+/** Libellés des événements ; tout type absent de cette liste est ignoré. */
+const ACTION_LABELS = {
+  'desktop:ready': 'arrive sur le bureau',
+  'app:open': 'ouvre une fenêtre',
+  'app:close': 'ferme une fenêtre',
+  'notepad:typing': 'écrit dans le Bloc-notes (contenu privé, non transmis)',
+  'projets:inspect': 'consulte une fiche projet',
+  'doc:open': 'lit un document',
+  'ie:navigate': 'navigue dans Internet Explorer',
+  'keep-pushing:milestone': 'conduit dans keep-pushing.exe',
+  'desktop:minimize_all': 'réduit toutes les fenêtres',
+  'desktop:idle': 'ne fait plus rien',
+};
+
+/** Seuls ces champs sont transmis au modèle. */
+const PAYLOAD_KEYS = [
+  'appId',
+  'title',
+  'project',
+  'summary',
+  'stack',
+  'document',
+  'host',
+  'kind',
+  'speedKmh',
+  'durationSeconds',
+];
+
+function cleanText(value, maxLen) {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, maxLen) : '';
+}
 
 /**
  * Assainit la réponse JSON retournée par Gemini pour respecter strictement le contrat UI.
@@ -27,166 +62,176 @@ export function sanitizeClippyResponse(raw) {
   const sound = CLIPPY_SOUNDS.includes(obj.sound) ? obj.sound : 'balloon';
   const expectsReply = obj.expectsReply === true;
 
-  const replyPrompt =
-    expectsReply && typeof obj.replyPrompt === 'string' && obj.replyPrompt.trim()
-      ? obj.replyPrompt.trim().slice(0, 60)
-      : expectsReply
-        ? 'Répondre à Clippy...'
-        : null;
+  const replyPrompt = expectsReply
+    ? cleanText(obj.replyPrompt, 60) || 'Répondre à Clippy...'
+    : null;
 
   const quickReplies =
     expectsReply && Array.isArray(obj.quickReplies)
       ? obj.quickReplies
-          .filter((item) => typeof item === 'string' && item.trim().length > 0)
-          .map((item) => item.trim().slice(0, 32))
+          .map((item) => cleanText(item, 32))
+          .filter(Boolean)
           .slice(0, 3)
       : [];
 
-  return {
-    message,
-    animation,
-    sound,
-    expectsReply,
-    replyPrompt,
-    quickReplies,
-  };
+  return { message, animation, sound, expectsReply, replyPrompt, quickReplies };
 }
 
-function formatActionDescription(payload) {
-  const action = payload?.action ?? { type: 'desktop:idle' };
+function describeAction(action) {
+  const label = ACTION_LABELS[action?.type];
+  if (!label) return '';
+  const payload = action.payload && typeof action.payload === 'object' ? action.payload : {};
+  const details = PAYLOAD_KEYS.flatMap((key) => {
+    const value = payload[key];
+    if (typeof value === 'number' && Number.isFinite(value)) return [`${key}=${Math.round(value)}`];
+    const text = cleanText(value, 200);
+    return text ? [`${key}="${text}"`] : [];
+  });
+  return details.length > 0 ? `${label} (${details.join(', ')})` : label;
+}
+
+/** Résume pour le modèle ce que le visiteur a fait, sans jamais recopier de champ inattendu. */
+export function describeVisit(payload) {
   const ctx = payload?.context ?? {};
-  const openApps = Array.isArray(ctx.openApps) ? ctx.openApps.slice(0, 10).join(', ') : '';
-  const activeApp = typeof ctx.activeApp === 'string' ? ctx.activeApp : 'aucune';
+  const openApps = (Array.isArray(ctx.openApps) ? ctx.openApps : [])
+    .slice(0, 10)
+    .map((id) => cleanText(id, 30))
+    .filter(Boolean)
+    .join(', ');
 
   const lines = [
-    `Événement déclencheur : ${String(action.type ?? 'unknown')}`,
-    `Détails de l'action : ${JSON.stringify(action.payload ?? {}).slice(0, 600)}`,
+    `Action qui te fait réagir : le visiteur ${describeAction(payload?.action) || 'explore le bureau'}`,
     `Fenêtres ouvertes : ${openApps || 'aucune'}`,
-    `Fenêtre active : ${activeApp}`,
+    `Fenêtre active : ${cleanText(ctx.activeApp, 30) || 'aucune'}`,
   ];
 
-  if (typeof ctx.activeProjectSummary === 'string' && ctx.activeProjectSummary.trim()) {
-    lines.push(`Projet consulté : ${ctx.activeProjectSummary.trim().slice(0, 500)}`);
+  const journal = (Array.isArray(payload?.journal) ? payload.journal : [])
+    .slice(-MAX_JOURNAL_ENTRIES)
+    .flatMap((entry) => {
+      const description = describeAction(entry);
+      const secondsAgo = Math.max(0, Math.round(Number(entry?.secondsAgo) || 0));
+      return description ? [`- il y a ${secondsAgo} s : ${description}`] : [];
+    });
+  if (journal.length > 0) {
+    lines.push('Journal de la visite (du plus ancien au plus récent) :', ...journal);
   }
-  if (typeof ctx.notepadExcerpt === 'string' && ctx.notepadExcerpt.trim()) {
-    lines.push(`Extrait Bloc-notes actuel : ${ctx.notepadExcerpt.trim().slice(0, 400)}`);
+
+  const previous = (Array.isArray(payload?.previousMessages) ? payload.previousMessages : [])
+    .slice(-MAX_PREVIOUS_MESSAGES)
+    .map((text) => cleanText(text, 160))
+    .filter(Boolean);
+  if (previous.length > 0) {
+    lines.push('Tes dernières répliques (ne les répète pas) :', ...previous.map((text) => `- ${text}`));
   }
+
   if (payload?.manualRequest === true) {
-    lines.push("Note : l'utilisateur a explicitement cliqué sur « Donner une astuce ».");
+    lines.push("Note : le visiteur a explicitement cliqué sur « Donner une astuce ».");
   }
 
   return lines.join('\n');
 }
 
 /**
- * Construit le corps de requête Gemini `generateContent` en incluant le system prompt,
- * les fichiers texte de `public/`, les éventuels PDFs (CV) et l'historique d'échange.
+ * Construit le corps de requête Gemini `generateContent` : system prompt, fichiers publics,
+ * résumé de la visite et, si Clippy a invité le visiteur à répondre, l'échange en cours.
  */
-export function buildGeminiRequestBody({ payload, publicText, pdfParts }) {
+export function buildGeminiRequestBody({ payload, turns = [], userReply = '', publicText, pdfParts }) {
   const systemText = publicText
     ? `${CLIPPY_SYSTEM_PROMPT}\n\n## Contenus des fichiers publics du portfolio\n${publicText}`
     : CLIPPY_SYSTEM_PROMPT;
 
-  const contents = [];
-  const baseParts = [];
+  const contents = [
+    { role: 'user', parts: [...(pdfParts ?? []), { text: describeVisit(payload) }] },
+  ];
 
-  for (const pdfPart of pdfParts ?? []) {
-    baseParts.push(pdfPart);
-  }
-  baseParts.push({ text: formatActionDescription(payload) });
-  contents.push({ role: 'user', parts: baseParts });
-
-  const history = Array.isArray(payload?.history) ? payload.history.slice(-MAX_HISTORY_TURNS) : [];
-  for (const turn of history) {
-    if (!turn || typeof turn.text !== 'string' || !turn.text.trim()) continue;
-    contents.push({
-      role: turn.role === 'model' ? 'model' : 'user',
-      parts: [{ text: turn.text.trim().slice(0, MAX_USER_REPLY_LEN) }],
-    });
-  }
-
-  if (typeof payload?.userReply === 'string' && payload.userReply.trim()) {
+  // Gemini 3.5 refuse une conversation terminée par le modèle : l'échange n'est joint qu'avec une réponse.
+  if (userReply) {
+    for (const turn of turns) {
+      contents.push({ role: turn.role, parts: [{ text: turn.text }] });
+    }
     contents.push({
       role: 'user',
-      parts: [
-        {
-          text: `Réponse de l'utilisateur à ta question précédente : "${payload.userReply
-            .trim()
-            .slice(0, MAX_USER_REPLY_LEN)}"`,
-        },
-      ],
+      parts: [{ text: `Réponse du visiteur à ta question : "${userReply}"` }],
     });
   }
 
   return {
-    systemInstruction: {
-      parts: [{ text: systemText }],
-    },
+    systemInstruction: { parts: [{ text: systemText }] },
     contents,
     generationConfig: {
-      temperature: 0.85,
-      maxOutputTokens: 350,
+      // Inclut les tokens de réflexion : une limite trop basse tronquerait le JSON.
+      maxOutputTokens: 2048,
       responseMimeType: 'application/json',
-      responseSchema: CLIPPY_RESPONSE_SCHEMA,
+      responseJsonSchema: CLIPPY_RESPONSE_SCHEMA,
     },
   };
+}
+
+function upstreamError(message) {
+  const err = new Error(message);
+  err.statusCode = 502;
+  return err;
+}
+
+async function loadPdfPartsQuickly(publicDir, apiKey, fetchImpl) {
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve([]), PDF_WAIT_MS);
+  });
+  try {
+    return await Promise.race([getPublicPdfParts(publicDir, apiKey, fetchImpl), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /**
  * Appelle l'API Google Gemini pour générer une réplique structurée de Clippy.
  */
 export async function requestClippyFromGemini(
-  payload,
-  { apiKey, model = DEFAULT_MODEL, publicDir, fetchImpl = fetch } = {},
+  { payload, turns, userReply },
+  { apiKey, model = DEFAULT_MODEL, publicDir, fetchImpl = fetch },
 ) {
-  if (!apiKey) {
-    const err = new Error('GEMINI_API_KEY manquante');
-    err.statusCode = 503;
-    throw err;
-  }
+  const [publicText, pdfParts] = publicDir
+    ? await Promise.all([
+        loadPublicTextContext(publicDir),
+        loadPdfPartsQuickly(publicDir, apiKey, fetchImpl),
+      ])
+    : ['', []];
 
-  const [publicText, pdfParts] = await Promise.all([
-    publicDir ? loadPublicTextContext(publicDir) : Promise.resolve(''),
-    publicDir ? getPublicPdfParts(publicDir, apiKey, fetchImpl) : Promise.resolve([]),
-  ]);
-
-  const requestBody = buildGeminiRequestBody({ payload, publicText, pdfParts });
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model,
   )}:generateContent`;
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const response = await fetchImpl(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey,
+    },
+    body: JSON.stringify(
+      buildGeminiRequestBody({ payload, turns, userReply, publicText, pdfParts }),
+    ),
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => '');
+    throw upstreamError(`Gemini HTTP ${response.status}: ${errorText.slice(0, 300)}`);
+  }
+
+  const data = await response.json();
+  const candidate = data?.candidates?.[0];
+  const rawText = (candidate?.content?.parts ?? [])
+    .filter((part) => typeof part.text === 'string' && !part.thought)
+    .map((part) => part.text)
+    .join('');
 
   try {
-    const response = await fetchImpl(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
-      },
-      body: JSON.stringify(requestBody),
-      signal: controller.signal,
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => '');
-      const err = new Error(`Gemini HTTP ${response.status}: ${errorText.slice(0, 200)}`);
-      err.statusCode = 502;
-      throw err;
-    }
-
-    const data = await response.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (typeof rawText !== 'string' || !rawText.trim()) {
-      const err = new Error('Réponse Gemini vide');
-      err.statusCode = 502;
-      throw err;
-    }
-
-    const parsed = JSON.parse(rawText);
-    return sanitizeClippyResponse(parsed);
-  } finally {
-    clearTimeout(timeoutId);
+    return sanitizeClippyResponse(JSON.parse(rawText));
+  } catch {
+    throw upstreamError(
+      `Réponse Gemini vide ou tronquée (finishReason=${candidate?.finishReason ?? 'inconnu'})`,
+    );
   }
 }

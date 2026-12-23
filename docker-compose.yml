@@ -8,7 +8,9 @@ services:
       - PORT=3001
       - PUBLIC_DIR=/app/public
       - GEMINI_API_KEY=${GEMINI_API_KEY:-}
-      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.5-flash}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      - CLIPPY_DAILY_LIMIT=${CLIPPY_DAILY_LIMIT:-500}
+      - TRUSTED_PROXY_HOPS=${TRUSTED_PROXY_HOPS:-1}
     restart: unless-stopped
 
   portfolio-xp:

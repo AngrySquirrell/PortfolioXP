@@ -13,6 +13,12 @@ export const CLIPPY_RATE_LIMIT = {
   maxAutoReactionsPerSession: 12,
 } as const;
 
+/** Nombre d'actions récentes du visiteur conservées pour le modèle. */
+export const CLIPPY_JOURNAL_SIZE = 20;
+
+/** Clé localStorage mémorisant si le visiteur a masqué Clippy. */
+export const CLIPPY_VISIBILITY_KEY = 'portfolio_winxp_clippy_visibility';
+
 export interface ClippyActionRule {
   /** Probabilité de déclenchement (0..1) si tous les cooldowns sont passés. */
   probability: number;
@@ -48,7 +54,7 @@ const FALLBACK_BANK: Record<ClippyActionType, ClippyAiResponse[]> = {
     },
     {
       message:
-        'Bonjour ! Je suis Clippy. Double-cliquez sur une icône du bureau ou faites un clic droit sur moi si vous voulez une astuce.',
+        'Bonjour ! Je suis Clippy. Double-cliquez sur une icône du bureau, ou cliquez sur moi si vous voulez une astuce.',
       animation: 'wave',
       sound: 'balloon',
       expectsReply: false,
@@ -228,7 +234,7 @@ export function getFallbackClippyResponse(
     }
     return {
       message:
-        'Noté ! Pour ma part je retourne veiller sur le bureau XP. Faites un clic droit sur moi si vous voulez une autre astuce.',
+        'Noté ! Pour ma part je retourne veiller sur le bureau XP. Cliquez sur moi si vous voulez une autre astuce.',
       animation: 'wave',
       sound: 'balloon',
       expectsReply: false,
@@ -263,11 +269,11 @@ export function getFallbackClippyResponse(
     }
   }
 
-  if (action.type === 'keep-pushing:milestone' && action.payload?.kind === 'offroad') {
-    return FALLBACK_BANK['keep-pushing:milestone'][1];
+  if (action.type === 'keep-pushing:milestone') {
+    return FALLBACK_BANK['keep-pushing:milestone'][action.payload?.kind === 'offroad' ? 1 : 0];
   }
 
-  const options = FALLBACK_BANK[action.type] ?? FALLBACK_BANK['app:open'];
+  const options = FALLBACK_BANK[action.type];
   const idx = Math.floor(Math.random() * options.length);
   return options[idx];
 }

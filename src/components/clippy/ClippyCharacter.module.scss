@@ -1,0 +1,401 @@
+// Mouvements saccadés (steps) pour retrouver le rendu image par image des sprites d'Office 97.
+@mixin sprite($name, $duration, $frames: 3, $count: infinite) {
+  animation: $name $duration steps($frames, end) $count;
+}
+
+.character {
+  display: block;
+  width: 124px;
+  height: 116px;
+  overflow: visible;
+}
+
+// ---- Dessin ----
+.paper {
+  fill: #ffff99;
+  stroke: #8a8a4a;
+  stroke-width: 1;
+}
+
+.paperShadow {
+  fill: rgba(0, 0, 0, 0.28);
+}
+
+.paperLines {
+  fill: none;
+  stroke: #9dbbd6;
+  stroke-width: 1;
+}
+
+.paperMargin {
+  stroke: #e59a9a;
+  stroke-width: 1;
+}
+
+.groundShadow {
+  fill: rgba(70, 70, 20, 0.3);
+}
+
+.wireOutline,
+.wireMetal,
+.wireShine {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.wireOutline {
+  stroke: #33383f;
+  stroke-width: 7;
+}
+
+.wireMetal {
+  stroke: url('#clippy-metal');
+  stroke-width: 5;
+}
+
+.wireShine {
+  stroke: #f7f9fb;
+  stroke-width: 1.4;
+  transform: translate(-1px, -0.8px);
+}
+
+.eyeball {
+  fill: #ffffff;
+  stroke: #22262b;
+  stroke-width: 1.4;
+}
+
+.pupil {
+  fill: #000000;
+}
+
+.glint {
+  fill: #ffffff;
+}
+
+.eyelid {
+  opacity: 0;
+}
+
+.lid {
+  fill: #c3c9d0;
+  stroke: #22262b;
+  stroke-width: 1.4;
+}
+
+.lash {
+  fill: none;
+  stroke: #22262b;
+  stroke-width: 1.6;
+}
+
+.brow {
+  fill: none;
+  stroke: #111111;
+  stroke-width: 4.4;
+  stroke-linecap: round;
+}
+
+.body {
+  transform-origin: 62px 96px;
+}
+
+.arm {
+  transform-origin: 43px 79px;
+}
+
+.browLeft {
+  transform-origin: 50px 22px;
+}
+
+.browRight {
+  transform-origin: 83px 20px;
+}
+
+.pencil,
+.scribble,
+.sleepMarks {
+  opacity: 0;
+}
+
+.pencilWood {
+  fill: #f2a33a;
+  stroke: #5a3a10;
+  stroke-width: 1;
+}
+
+.pencilTip {
+  fill: #222222;
+}
+
+.scribble {
+  fill: none;
+  stroke: #333333;
+  stroke-width: 1.2;
+}
+
+.sleepMarks {
+  fill: #ffffff;
+  stroke: #1b3a78;
+  stroke-width: 0.7;
+  font-family: 'Trebuchet MS', sans-serif;
+  font-weight: 700;
+}
+
+// ---- Animations ----
+.character[data-animation='idle'] {
+  .pupil {
+    @include sprite(glance, 9s, 2);
+  }
+
+  .eyelid {
+    animation: blink 4.6s step-end infinite;
+  }
+
+  .browRight {
+    @include sprite(browLift, 9s, 2);
+  }
+}
+
+.character[data-animation='wave'] {
+  .arm {
+    @include sprite(waveArm, 0.7s);
+  }
+
+  .body {
+    @include sprite(sway, 1.4s);
+  }
+
+  .brow {
+    transform: translateY(-3px);
+  }
+}
+
+.character[data-animation='think'] {
+  .pupil {
+    @include sprite(lookUp, 2.4s, 2);
+  }
+
+  .arm {
+    @include sprite(scratch, 0.5s, 2);
+  }
+
+  .browLeft {
+    transform: translateY(2px) rotate(12deg);
+  }
+
+  .browRight {
+    transform: translateY(-4px);
+  }
+}
+
+.character[data-animation='alert'] {
+  .body {
+    @include sprite(hop, 0.6s, 3, 3);
+  }
+
+  .brow {
+    transform: translateY(-5px);
+  }
+
+  .eyeball {
+    stroke-width: 2;
+  }
+}
+
+.character[data-animation='write'] {
+  .pencil {
+    opacity: 1;
+    @include sprite(scribbling, 0.5s, 2);
+  }
+
+  .scribble {
+    opacity: 1;
+  }
+
+  .pupil {
+    transform: translate(2.5px, 4px);
+  }
+
+  .brow {
+    transform: translateY(2px);
+  }
+}
+
+.character[data-animation='celebrate'] {
+  .body {
+    @include sprite(celebrate, 1s, 3);
+  }
+
+  .arm {
+    @include sprite(waveArm, 0.5s);
+  }
+
+  .brow {
+    transform: translateY(-4px);
+  }
+}
+
+.character[data-animation='sleep'] {
+  .eyelid {
+    opacity: 1;
+  }
+
+  .body {
+    @include sprite(breathe, 2.8s, 3);
+  }
+
+  .brow {
+    transform: translateY(3px);
+  }
+
+  .sleepMarks {
+    opacity: 1;
+    @include sprite(floatUp, 2.8s, 4);
+  }
+}
+
+@keyframes blink {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  94% {
+    opacity: 1;
+  }
+  97% {
+    opacity: 0;
+  }
+}
+
+@keyframes glance {
+  0%,
+  40%,
+  70%,
+  100% {
+    transform: translate(0, 0);
+  }
+  45%,
+  55% {
+    transform: translate(-4px, 0);
+  }
+  60%,
+  66% {
+    transform: translate(3px, -2px);
+  }
+}
+
+@keyframes browLift {
+  0%,
+  56%,
+  70%,
+  100% {
+    transform: translateY(0);
+  }
+  60%,
+  66% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes waveArm {
+  0%,
+  100% {
+    transform: rotate(-18deg);
+  }
+  50% {
+    transform: rotate(-62deg);
+  }
+}
+
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes lookUp {
+  0%,
+  100% {
+    transform: translate(-3px, -4px);
+  }
+  50% {
+    transform: translate(3px, -4px);
+  }
+}
+
+@keyframes scratch {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(-16deg);
+  }
+}
+
+@keyframes hop {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+  20% {
+    transform: translateY(0) scaleY(0.92);
+  }
+  55% {
+    transform: translateY(-12px) scaleY(1.05);
+  }
+}
+
+@keyframes scribbling {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(9px, -3px);
+  }
+}
+
+@keyframes celebrate {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  30% {
+    transform: translateY(-14px) rotate(-10deg);
+  }
+  70% {
+    transform: translateY(-14px) rotate(10deg);
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.95);
+  }
+}
+
+@keyframes floatUp {
+  from {
+    transform: translate(0, 6px);
+  }
+  to {
+    transform: translate(4px, -6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .character * {
+    animation: none !important;
+  }
+}

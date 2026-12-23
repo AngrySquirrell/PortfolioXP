@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { APP_CONFIG } from '../../config/appConfig';
 import { DESKTOP_SHORTCUTS, useWindowManager } from '../../context/WindowManagerContext';
+import { useClippy } from '../../context/ClippyContext';
 import type { AppId } from '../../types/desktop';
 import { AppIcon, PowerIcon, UserAvatarIcon } from '../icons/XpIcons';
 import styles from './StartMenu.module.scss';
@@ -13,6 +14,7 @@ interface StartMenuProps {
 
 export function StartMenu({ onClose, onLogout, onShutdown }: StartMenuProps) {
   const { openApp } = useWindowManager();
+  const { isVisible: isClippyVisible, showClippy, hideClippy } = useClippy();
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -128,6 +130,17 @@ export function StartMenu({ onClose, onLogout, onShutdown }: StartMenuProps) {
             onClick={() => handleLaunch('credits')}
           >
             Crédits & Licences
+          </button>
+          <button
+            type="button"
+            className={styles.placeRow}
+            onClick={() => {
+              if (isClippyVisible) hideClippy();
+              else showClippy();
+              onClose();
+            }}
+          >
+            {isClippyVisible ? 'Masquer Clippy' : 'Afficher Clippy'}
           </button>
         </div>
       </div>

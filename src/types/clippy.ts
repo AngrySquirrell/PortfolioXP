@@ -25,9 +25,15 @@ export type ClippyActionType =
 
 export interface ClippyAction {
   type: ClippyActionType;
-  payload?: Record<string, unknown>;
+  /** Détails transmis au modèle : jamais de texte saisi par le visiteur. */
+  payload?: Record<string, string | number>;
   /** Identifiant logique optionnel pour éviter les réactions répétées sur la même cible. */
   signature?: string;
+}
+
+/** Action passée, telle que transmise au modèle dans le journal de la visite. */
+export interface ClippyJournalEntry extends Omit<ClippyAction, 'signature'> {
+  secondsAgo: number;
 }
 
 export interface ClippyAiResponse {
@@ -37,29 +43,25 @@ export interface ClippyAiResponse {
   expectsReply: boolean;
   replyPrompt: string | null;
   quickReplies: string[];
+  /** Invitation signée par le serveur, exigée pour lui transmettre une réponse du visiteur. */
+  replyToken?: string | null;
 }
 
 export interface ClippyBubbleData extends ClippyAiResponse {
   id: string;
-  source: 'ai' | 'fallback';
-}
-
-export interface ClippyConversationTurn {
-  role: 'user' | 'model';
-  text: string;
 }
 
 export interface ClippyRuntimeContext {
   openApps: AppId[];
   activeApp: AppId | null;
-  activeProjectSummary?: string;
-  notepadExcerpt?: string;
 }
 
 export interface ClippyRequestPayload {
   action: ClippyAction;
   context: ClippyRuntimeContext;
-  history?: ClippyConversationTurn[];
+  journal: ClippyJournalEntry[];
+  previousMessages: string[];
   userReply?: string;
+  replyToken?: string | null;
   manualRequest?: boolean;
 }

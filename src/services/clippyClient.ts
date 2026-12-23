@@ -1,12 +1,7 @@
 import { getFallbackClippyResponse } from '../config/clippyConfig';
 import type { ClippyAiResponse, ClippyRequestPayload } from '../types/clippy';
 
-const CLIENT_TIMEOUT_MS = 9_500;
-
-export interface ClippyClientResult {
-  response: ClippyAiResponse;
-  source: 'ai' | 'fallback';
-}
+const CLIENT_TIMEOUT_MS = 12_000;
 
 function isValidClippyAiResponse(value: unknown): value is ClippyAiResponse {
   if (!value || typeof value !== 'object') return false;
@@ -25,7 +20,12 @@ function isValidClippyAiResponse(value: unknown): value is ClippyAiResponse {
  */
 export async function fetchClippyReaction(
   payload: ClippyRequestPayload,
-): Promise<ClippyClientResult> {
+): Promise<ClippyAiResponse> {
+  // Question posée par une réplique locale : le serveur n'a pas d'invitation à honorer.
+  if (payload.userReply && !payload.replyToken) {
+    return getFallbackClippyResponse(payload.action, payload.userReply);
+  }
+
   const controller = new AbortController();
   const timeoutId = window.setTimeout(() => controller.abort(), CLIENT_TIMEOUT_MS);
 
@@ -36,8 +36,7 @@ export async function fetchClippyReaction(
       body: JSON.stringify(payload),
       signal: controller.signal,
     });
-
-    if (!res.ok || typeof res.json !== 'function') {
+    if (!res.ok) {
       throw new Error(`HTTP ${res.status}`);
     }
 
@@ -45,13 +44,9 @@ export async function fetchClippyReaction(
     if (!isValidClippyAiResponse(data)) {
       throw new Error('Réponse Clippy invalide');
     }
-
-    return { response: data, source: 'ai' };
+    return data;
   } catch {
-    return {
-      response: getFallbackClippyResponse(payload.action, payload.userReply),
-      source: 'fallback',
-    };
+    return getFallbackClippyResponse(payload.action, payload.userReply);
   } finally {
     window.clearTimeout(timeoutId);
   }

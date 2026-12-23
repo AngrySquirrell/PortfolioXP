@@ -7,6 +7,8 @@ describe('Développeur WinXP Portfolio SPA', () => {
   beforeEach(() => {
     sessionStorage.clear();
     localStorage.clear();
+    // Clippy réagit au hasard : on le rend silencieux pour ce parcours.
+    localStorage.setItem('portfolio_winxp_clippy_visibility', 'hidden');
     vi.stubGlobal(
       'fetch',
       vi.fn((input: RequestInfo | URL) => {
